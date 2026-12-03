@@ -22,6 +22,7 @@ Manages a CDN zone on CubePath Cloud.
 
 ### Optional
 
+- `bot_protection` (Attributes) Bot protection: spots automated clients by their request fingerprint. Verified search engine and monitoring crawlers are never touched. The challenge modes answer HTTP 503 to clients that cannot run JavaScript (APIs, apps, webhooks): start with mode log and except those requests with a cubepath_cdn_waf_rule of type bypass that skips bot_protection. A part left out keeps its current value. If omitted, the current setting is kept. (see [below for nested schema](#nestedatt--bot_protection))
 - `cache_tag_header` (String) Name of the origin response header whose values are the cache tags of an object, so the cache can be purged by tag (letters, digits, _ and -, up to 64 characters). An empty string turns tag purges off. Files cached before it was set have no tags. If omitted, the current setting is kept.
 - `compression_enabled` (Boolean) Compress text responses at the edge (Brotli, Zstandard or gzip, as the browser accepts). Off by default: with it off the edge compresses nothing, gzip included, and responses the origin already compresses pass through unchanged. If omitted, the current setting is kept.
 - `cors_allow_origins` (String) Allowed origins: "*" or a comma separated list of up to 50 origins (https://example.com).
@@ -29,18 +30,46 @@ Manages a CDN zone on CubePath Cloud.
 - `custom_domain` (String) Custom domain for the CDN zone.
 - `managed_waf` (Attributes) Managed WAF in detection mode: a rule set CubePath runs for the zone that logs what it finds and blocks nothing. It does not inspect the request body and does not evaluate responses served from cache. Not the same as cubepath_cdn_waf_rule, which blocks traffic you choose. If omitted, the current setting is kept. (see [below for nested schema](#nestedatt--managed_waf))
 - `project_id` (Number) The project ID. Changing it moves the zone in place.
+- `security_level` (String) Security level (IP reputation): off, low (refuse FireHOL level 1 addresses), medium (also challenge Tor exit nodes and repeat offenders) or high (also challenge hosting networks). The challenge answers HTTP 503 to clients that cannot run JavaScript: except them with a cubepath_cdn_waf_rule of type bypass that skips reputation. The under attack mode is not a level. If omitted, the current setting is kept.
 - `ssl_type` (String) SSL type: automatic or custom.
 - `token_auth_enabled` (Boolean) Token Auth: only serve requests with a valid signed URL. The first time it is enabled the zone gets a signing secret (token_auth_secret). If omitted, the current setting is kept.
 - `token_auth_ip_binding` (Boolean) Bind signed URLs to the client IP. If omitted, the current setting is kept.
 
 ### Read-Only
 
+- `cache_limits` (Attributes) Read only: the cache limits CubePath sets for the zone. A number that is null is not limited. They cannot be set here; a request that exceeds one is refused with a cdn_cache_limit error. (see [below for nested schema](#nestedatt--cache_limits))
 - `created_at` (String) When the zone was created.
 - `domain` (String) The CDN domain assigned to the zone.
 - `id` (String) The UUID of the CDN zone.
 - `status` (String) Current status of the CDN zone.
 - `token_auth_secret` (String, Sensitive) Secret used to sign URLs when Token Auth is enabled. Needs an API token with cdn:write.
 - `updated_at` (String) When the zone was last updated.
+
+<a id="nestedatt--bot_protection"></a>
+### Nested Schema for `bot_protection`
+
+Optional:
+
+- `ai_crawlers` (String) allow or block the known AI crawlers. Default allow.
+- `mode` (String) off, log (only record what would be acted on), challenge or block. Default off.
+
+<a id="nestedatt--cache_limits"></a>
+### Nested Schema for `cache_limits`
+
+Read-Only:
+
+- `analytics_days` (Number) Days of cache analytics available.
+- `cache_key_level` (String) Cache key detail allowed: basic, lists or headers.
+- `heavy_purge_per_hour` (Number) Wide purges (everything or prefixes) allowed per hour.
+- `max_cache_rules` (Number) Most cache rules the zone can have.
+- `max_grace_seconds` (Number) Longest grace period, in seconds.
+- `max_object_bytes` (Number) Largest object the cache stores, in bytes.
+- `max_query_params` (Number) Most query parameters in a cache key rule.
+- `max_stale_if_error_seconds` (Number) Longest stale-if-error period, in seconds.
+- `max_vary_headers` (Number) Most Vary headers in a cache key rule.
+- `min_rule_ttl_seconds` (Number) Smallest TTL of a cache rule, in seconds.
+- `purge_per_hour` (Number) Cache purges allowed per hour.
+- `quota_bytes` (Number) Disk quota of the zone's cache per node, in bytes.
 
 <a id="nestedatt--managed_waf"></a>
 ### Nested Schema for `managed_waf`

@@ -43,6 +43,63 @@ type CDNZone struct {
 	CompressionEnabled bool    `json:"compression_enabled"`
 	// Absent from an API that has no managed WAF.
 	ManagedWAF *CDNManagedWAF `json:"managed_waf"`
+	// Absent from an API without bot protection and the security level.
+	BotProtection *CDNBotProtection `json:"bot_protection"`
+	Security      *CDNSecurity      `json:"security"`
+	// Read only: the cache limits CubePath sets for the zone (null = no limit). Absent from an API without them.
+	CacheLimits *CDNCacheLimits `json:"cache_limits"`
+}
+
+// CDNBotProtection is the bot protection of a zone: mode off, log, challenge or block, and whether the known
+// AI crawlers are allowed or blocked. Available and LogAvailable are read only.
+type CDNBotProtection struct {
+	Mode         string `json:"mode"`
+	AICrawlers   string `json:"ai_crawlers"`
+	Available    bool   `json:"available"`
+	LogAvailable bool   `json:"log_available"`
+}
+
+// CDNSecurity is the security level of a zone. LevelEffective is read only: it is "under_attack" while the
+// under attack mode is on.
+type CDNSecurity struct {
+	Level          string `json:"level"`
+	LevelEffective string `json:"level_effective"`
+	Available      bool   `json:"available"`
+}
+
+// UpdateCDNBotProtection is the bot_protection part of an update; empty fields are left as they are.
+type UpdateCDNBotProtection struct {
+	Mode       string `json:"mode,omitempty"`
+	AICrawlers string `json:"ai_crawlers,omitempty"`
+}
+
+// UpdateCDNSecurity is the security part of an update.
+type UpdateCDNSecurity struct {
+	Level string `json:"level"`
+}
+
+// CDNCacheLimits are the cache limits of a zone. Every number is nil when that limit is not set.
+type CDNCacheLimits struct {
+	MaxObjectBytes    *int64 `json:"max_object_bytes"`
+	MinRuleTTLSeconds *int64 `json:"min_rule_ttl_seconds"`
+	CacheRules        struct {
+		Max *int64 `json:"max"`
+	} `json:"cache_rules"`
+	CacheKey struct {
+		Level          string `json:"level"`
+		MaxQueryParams *int64 `json:"max_query_params"`
+		MaxVaryHeaders *int64 `json:"max_vary_headers"`
+	} `json:"cache_key"`
+	Stale struct {
+		MaxGraceSeconds        *int64 `json:"max_grace_seconds"`
+		MaxStaleIfErrorSeconds *int64 `json:"max_stale_if_error_seconds"`
+	} `json:"stale"`
+	Purge struct {
+		PerHour      *int64 `json:"per_hour"`
+		HeavyPerHour *int64 `json:"heavy_per_hour"`
+	} `json:"purge"`
+	QuotaBytes    *int64 `json:"quota_bytes"`
+	AnalyticsDays *int64 `json:"analytics_days"`
 }
 
 // CDNManagedWAF is the managed WAF in detection mode: it logs what its rule set finds and
@@ -123,12 +180,14 @@ type UpdateCDNZoneRequest struct {
 	SSLType         *string `json:"ssl_type,omitempty"`
 	CertificateUUID *string `json:"certificate_uuid,omitempty"`
 	// Nil booleans are left as they are
-	TokenAuthEnabled   *bool                `json:"token_auth_enabled,omitempty"`
-	TokenAuthIPBinding *bool                `json:"token_auth_ip_binding,omitempty"`
-	CORSEnabled        *bool                `json:"cors_enabled,omitempty"`
-	CORSAllowOrigins   *string              `json:"cors_allow_origins,omitempty"`
-	CompressionEnabled *bool                `json:"compression_enabled,omitempty"`
-	ManagedWAF         *UpdateCDNManagedWAF `json:"managed_waf,omitempty"`
+	TokenAuthEnabled   *bool                   `json:"token_auth_enabled,omitempty"`
+	TokenAuthIPBinding *bool                   `json:"token_auth_ip_binding,omitempty"`
+	CORSEnabled        *bool                   `json:"cors_enabled,omitempty"`
+	CORSAllowOrigins   *string                 `json:"cors_allow_origins,omitempty"`
+	CompressionEnabled *bool                   `json:"compression_enabled,omitempty"`
+	ManagedWAF         *UpdateCDNManagedWAF    `json:"managed_waf,omitempty"`
+	BotProtection      *UpdateCDNBotProtection `json:"bot_protection,omitempty"`
+	Security           *UpdateCDNSecurity      `json:"security,omitempty"`
 	// CacheTagHeader sets the cache tag header; nil leaves it as it is. An empty string turns
 	// tag purges off: it is sent as JSON null, which is how the API clears it.
 	CacheTagHeader *string `json:"-"`

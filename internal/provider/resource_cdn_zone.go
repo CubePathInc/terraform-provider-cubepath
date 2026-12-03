@@ -55,6 +55,9 @@ type cdnZoneResourceModel struct {
 	CacheTagHeader     types.String `tfsdk:"cache_tag_header"`
 	CompressionEnabled types.Bool   `tfsdk:"compression_enabled"`
 	ManagedWAF         types.Object `tfsdk:"managed_waf"`
+	BotProtection      types.Object `tfsdk:"bot_protection"`
+	SecurityLevel      types.String `tfsdk:"security_level"`
+	CacheLimits        types.Object `tfsdk:"cache_limits"`
 }
 
 // managedWAFModel is the managed_waf attribute: detection only, nothing is blocked.
@@ -289,6 +292,61 @@ func (r *cdnZoneResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 					},
 				},
 			},
+			"bot_protection": schema.SingleNestedAttribute{
+				Description: "Bot protection: spots automated clients by their request fingerprint. Verified search engine " +
+					"and monitoring crawlers are never touched. The challenge modes answer HTTP 503 to clients that cannot " +
+					"run JavaScript (APIs, apps, webhooks): start with mode log and except those requests with a " +
+					"cubepath_cdn_waf_rule of type bypass that skips bot_protection. A part left out keeps its current " +
+					"value. If omitted, the current setting is kept.",
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.Object{
+					objectplanmodifier.UseStateForUnknown(),
+				},
+				Attributes: map[string]schema.Attribute{
+					"mode": schema.StringAttribute{
+						Description: "off, log (only record what would be acted on), challenge or block. Default off.",
+						Optional:    true,
+						Computed:    true,
+					},
+					"ai_crawlers": schema.StringAttribute{
+						Description: "allow or block the known AI crawlers. Default allow.",
+						Optional:    true,
+						Computed:    true,
+					},
+				},
+			},
+			"security_level": schema.StringAttribute{
+				Description: "Security level (IP reputation): off, low (refuse FireHOL level 1 addresses), medium (also " +
+					"challenge Tor exit nodes and repeat offenders) or high (also challenge hosting networks). The challenge " +
+					"answers HTTP 503 to clients that cannot run JavaScript: except them with a cubepath_cdn_waf_rule of " +
+					"type bypass that skips reputation. The under attack mode is not a level. If omitted, the current " +
+					"setting is kept.",
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"cache_limits": schema.SingleNestedAttribute{
+				Description: "Read only: the cache limits CubePath sets for the zone. A number that is null is not limited. " +
+					"They cannot be set here; a request that exceeds one is refused with a cdn_cache_limit error.",
+				Computed: true,
+				Attributes: map[string]schema.Attribute{
+					"max_object_bytes":           schema.Int64Attribute{Computed: true, Description: "Largest object the cache stores, in bytes."},
+					"min_rule_ttl_seconds":       schema.Int64Attribute{Computed: true, Description: "Smallest TTL of a cache rule, in seconds."},
+					"max_cache_rules":            schema.Int64Attribute{Computed: true, Description: "Most cache rules the zone can have."},
+					"cache_key_level":            schema.StringAttribute{Computed: true, Description: "Cache key detail allowed: basic, lists or headers."},
+					"max_query_params":           schema.Int64Attribute{Computed: true, Description: "Most query parameters in a cache key rule."},
+					"max_vary_headers":           schema.Int64Attribute{Computed: true, Description: "Most Vary headers in a cache key rule."},
+					"max_grace_seconds":          schema.Int64Attribute{Computed: true, Description: "Longest grace period, in seconds."},
+					"max_stale_if_error_seconds": schema.Int64Attribute{Computed: true, Description: "Longest stale-if-error period, in seconds."},
+					"purge_per_hour":             schema.Int64Attribute{Computed: true, Description: "Cache purges allowed per hour."},
+					"heavy_purge_per_hour":       schema.Int64Attribute{Computed: true, Description: "Wide purges (everything or prefixes) allowed per hour."},
+					"quota_bytes":                schema.Int64Attribute{Computed: true, Description: "Disk quota of the zone's cache per node, in bytes."},
+					"analytics_days":             schema.Int64Attribute{Computed: true, Description: "Days of cache analytics available."},
+				},
+			},
 			"status": schema.StringAttribute{
 				Description: "Current status of the CDN zone.",
 				Computed:    true,
@@ -358,8 +416,18 @@ func (r *cdnZoneResource) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 	settings.ManagedWAF = waf
+	bots, d := botProtectionRequest(ctx, plan.BotProtection)
+	resp.Diagnostics.Append(d...)
+	sec, d := securityRequest(plan.SecurityLevel)
+	resp.Diagnostics.Append(d...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	settings.BotProtection = bots
+	settings.Security = sec
 	if settings.TokenAuthEnabled != nil || settings.TokenAuthIPBinding != nil || settings.CORSEnabled != nil || settings.CORSAllowOrigins != nil ||
-		settings.CacheTagHeader != nil || settings.CompressionEnabled != nil || settings.ManagedWAF != nil {
+		settings.CacheTagHeader != nil || settings.CompressionEnabled != nil || settings.ManagedWAF != nil ||
+		settings.BotProtection != nil || settings.Security != nil {
 		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), zone.UUID)...)
 		if err := r.client.CDN.UpdateZone(ctx, zone.UUID, settings); err != nil {
 			resp.Diagnostics.AddError("Error configuring CDN zone Token Auth and CORS", err.Error())
@@ -465,6 +533,29 @@ func (r *cdnZoneResource) Update(ctx context.Context, req resource.UpdateRequest
 		}
 	}
 
+	if !plan.BotProtection.IsUnknown() && !plan.BotProtection.Equal(state.BotProtection) {
+		bots, d := botProtectionRequest(ctx, plan.BotProtection)
+		resp.Diagnostics.Append(d...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		if bots != nil {
+			updateReq.BotProtection = bots
+			changed = true
+		}
+	}
+	if !plan.SecurityLevel.IsUnknown() && !plan.SecurityLevel.Equal(state.SecurityLevel) {
+		sec, d := securityRequest(plan.SecurityLevel)
+		resp.Diagnostics.Append(d...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		if sec != nil {
+			updateReq.Security = sec
+			changed = true
+		}
+	}
+
 	if !plan.ProjectID.IsUnknown() && !plan.ProjectID.Equal(state.ProjectID) {
 		if err := r.client.CDN.MoveZone(ctx, state.ID.ValueString(), int(plan.ProjectID.ValueInt64())); err != nil {
 			resp.Diagnostics.AddError("Error moving CDN zone", err.Error())
@@ -541,5 +632,12 @@ func (r *cdnZoneResource) mapToState(ctx context.Context, state *cdnZoneResource
 	state.CompressionEnabled = types.BoolValue(zone.CompressionEnabled)
 	waf, diags := managedWAFFromAPI(ctx, zone.ManagedWAF)
 	state.ManagedWAF = waf
+	bots, d := botProtectionFromAPI(zone.BotProtection)
+	diags.Append(d...)
+	state.BotProtection = bots
+	state.SecurityLevel = securityLevelFromAPI(zone.Security, state.SecurityLevel)
+	limits, d := cacheLimitsFromAPI(zone.CacheLimits)
+	diags.Append(d...)
+	state.CacheLimits = limits
 	return diags
 }
