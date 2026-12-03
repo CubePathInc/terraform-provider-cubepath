@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- `cubepath_cdn_zone`: new `bot_protection` attribute (`mode` off, log, challenge or block; `ai_crawlers` allow or
+  block), `security_level` attribute (off, low, medium or high; the under attack mode is not a level) and read only
+  `cache_limits` attribute with the cache limits CubePath sets for the zone (null = not limited). If omitted, the
+  current settings are kept.
+- `cubepath_cdn_waf_rule`: `action_config` and `match_conditions` stay free JSON, now checked before the plan for the
+  `action` of firewall and rate limit rules (block, challenge, allow), the five `skip` values of bypass rules,
+  the `by`, `period` and `count_status` of rate limits and `ja4` fingerprints. Documented with examples.
 - `cubepath_cdn_zone`: new `managed_waf` attribute (`mode` off or log, `level` 1 or 2, `exclude_rule_ids`,
   `exclude_categories`) for the managed WAF in detection mode. It logs what its rule set finds and blocks
   nothing. It is a nested attribute (`managed_waf = { ... }`), not a block. If omitted, the current setting is kept.

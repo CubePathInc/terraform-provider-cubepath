@@ -17,17 +17,60 @@ Manages a CDN WAF rule on CubePath Cloud.
 
 ### Required
 
-- `action_config` (String) Action configuration as JSON string. For firewall_ip and firewall_country, a non empty allow_ips or allow_countries means only these: any other client gets 403, and block_ips and block_countries win over the allow lists. In allow_countries, XX is a client of no known country (blocked unless XX is listed). An IPv6 client is not on a list of IPv4 addresses.
+- `action_config` (String) Action configuration as JSON string. For firewall_ip and firewall_country, a non empty allow_ips or allow_countries means only these: any other client gets 403, and block_ips and block_countries win over the allow lists. In allow_countries, XX is a client of no known country (blocked unless XX is listed). An IPv6 client is not on a list of IPv4 addresses. Firewall rules take "action": block (default), challenge (JavaScript challenge, HTTP 503 to clients without JavaScript) or allow (not for firewall_ua). A bypass rule takes "skip": any of under_attack, managed_waf, rate_limit, bot_protection, reputation. A rate_limit rule takes requests, period (1, 10, 60, 300, 600, 3600), by (ip, ip_path, net, asn, country, ja4, header, cookie, query; header, cookie and query need by_name), count_status, action (block, challenge) and mitigation_timeout.
 - `name` (String) Rule name.
-- `rule_type` (String) WAF rule type: firewall_ip, firewall_country, firewall_asn, firewall_ua, rate_limit, js_challenge, limit_download_speed, limit_requests, limit_connections, limit_bandwidth.
+- `rule_type` (String) WAF rule type: firewall_ip, firewall_country, firewall_asn, firewall_ua, rate_limit, js_challenge, limit_download_speed, limit_requests, limit_connections, limit_bandwidth, bypass.
 - `zone_uuid` (String) The UUID of the CDN zone.
 
 ### Optional
 
 - `enabled` (Boolean) Whether the rule is enabled.
-- `match_conditions` (String) Match conditions as JSON string.
+- `match_conditions` (String) Match conditions as JSON string, for example path_pattern, ip_range or ja4 (1 to 100 lowercase JA4 TLS fingerprints; one fingerprint is shared by every client built on the same TLS library, often millions of browsers).
 - `priority` (Number) Rule priority (1-10000).
 
 ### Read-Only
 
 - `id` (String) The UUID of the WAF rule.
+
+## Examples
+
+The `action_config` and `match_conditions` JSON are passed to the API as they are. The provider checks the
+restricted values before the plan: the `action` of firewall and rate limit rules, the `skip` list of bypass rules,
+`by`, `period` and `count_status` of rate limits and the `ja4` fingerprints.
+
+```terraform
+# Challenge instead of block: a client that solves the JavaScript challenge gets through. Clients that cannot
+# run JavaScript (APIs, apps, webhooks) get an HTTP 503, so keep them out of the match or add a bypass rule.
+resource "cubepath_cdn_waf_rule" "challenge_asn" {
+  zone_uuid     = cubepath_cdn_zone.main.id
+  name          = "Challenge a hosting network"
+  rule_type     = "firewall_asn"
+  action_config = jsonencode({ block_asns = [64500], action = "challenge" })
+}
+
+# Let the API and webhooks through bot protection and the security level.
+resource "cubepath_cdn_waf_rule" "api_bypass" {
+  zone_uuid        = cubepath_cdn_zone.main.id
+  name             = "API without challenges"
+  rule_type        = "bypass"
+  action_config    = jsonencode({ skip = ["bot_protection", "reputation"] })
+  match_conditions = jsonencode({ path_pattern = "/api/*" })
+}
+
+# Rate limit by TLS fingerprint, counting only failed logins, and ban the fingerprint for ten minutes.
+# A JA4 fingerprint is shared by every client built on the same TLS library, often millions of browsers.
+resource "cubepath_cdn_waf_rule" "login_ja4" {
+  zone_uuid     = cubepath_cdn_zone.main.id
+  name          = "Login failures by JA4"
+  rule_type     = "rate_limit"
+  action_config = jsonencode({
+    requests           = 20
+    period             = 60
+    by                 = "ja4"
+    count_status       = [401, 403]
+    action             = "block"
+    mitigation_timeout = 600
+  })
+  match_conditions = jsonencode({ path_pattern = "/login" })
+}
+```

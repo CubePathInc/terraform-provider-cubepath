@@ -65,7 +65,7 @@ func (r *cdnWAFRuleResource) Schema(_ context.Context, _ resource.SchemaRequest,
 				Required:    true,
 			},
 			"rule_type": schema.StringAttribute{
-				Description:   "WAF rule type: firewall_ip, firewall_country, firewall_asn, firewall_ua, rate_limit, js_challenge, limit_download_speed, limit_requests, limit_connections, limit_bandwidth.",
+				Description:   "WAF rule type: firewall_ip, firewall_country, firewall_asn, firewall_ua, rate_limit, js_challenge, limit_download_speed, limit_requests, limit_connections, limit_bandwidth, bypass.",
 				Required:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
@@ -76,11 +76,11 @@ func (r *cdnWAFRuleResource) Schema(_ context.Context, _ resource.SchemaRequest,
 				Default:     int64default.StaticInt64(100),
 			},
 			"match_conditions": schema.StringAttribute{
-				Description: "Match conditions as JSON string.",
+				Description: "Match conditions as JSON string, for example path_pattern, ip_range or ja4 (1 to 100 lowercase JA4 TLS fingerprints; one fingerprint is shared by every client built on the same TLS library, often millions of browsers).",
 				Optional:    true,
 			},
 			"action_config": schema.StringAttribute{
-				Description: "Action configuration as JSON string. For firewall_ip and firewall_country, a non empty allow_ips or allow_countries means only these: any other client gets 403, and block_ips and block_countries win over the allow lists. In allow_countries, XX is a client of no known country (blocked unless XX is listed). An IPv6 client is not on a list of IPv4 addresses.",
+				Description: "Action configuration as JSON string. For firewall_ip and firewall_country, a non empty allow_ips or allow_countries means only these: any other client gets 403, and block_ips and block_countries win over the allow lists. In allow_countries, XX is a client of no known country (blocked unless XX is listed). An IPv6 client is not on a list of IPv4 addresses. Firewall rules take \"action\": block (default), challenge (JavaScript challenge, HTTP 503 to clients without JavaScript) or allow (not for firewall_ua). A bypass rule takes \"skip\": any of under_attack, managed_waf, rate_limit, bot_protection, reputation. A rate_limit rule takes requests, period (1, 10, 60, 300, 600, 3600), by (ip, ip_path, net, asn, country, ja4, header, cookie, query; header, cookie and query need by_name), count_status, action (block, challenge) and mitigation_timeout.",
 				Required:    true,
 			},
 			"enabled": schema.BoolAttribute{

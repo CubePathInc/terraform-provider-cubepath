@@ -26,6 +26,21 @@ resource "cubepath_cdn_zone" "main" {
     mode  = "log"
     level = 1
   }
+
+  # Bot protection: start with "log" (records what it would do, blocks nothing) and move to "challenge" or "block"
+  # when the events look right. A challenge answers HTTP 503 to clients without JavaScript (see the bypass rule below).
+  bot_protection = {
+    mode        = "log"
+    ai_crawlers = "allow"
+  }
+
+  # IP reputation: off, low, medium or high.
+  security_level = "low"
+}
+
+# Read only: the cache limits CubePath sets for the zone (null = not limited).
+output "cache_limits" {
+  value = cubepath_cdn_zone.main.cache_limits
 }
 
 # Add an origin server
@@ -100,6 +115,44 @@ resource "cubepath_cdn_waf_rule" "country_block" {
   rule_type   = "firewall_country"
   priority    = 50
   action_config = jsonencode({ block_countries = ["CN", "RU"] })
+}
+
+# Firewall rule that challenges a network instead of blocking it ("action": block (default), challenge or allow)
+resource "cubepath_cdn_waf_rule" "challenge_asn" {
+  zone_uuid     = cubepath_cdn_zone.main.id
+  name          = "challenge-hosting-network"
+  rule_type     = "firewall_asn"
+  priority      = 60
+  action_config = jsonencode({ block_asns = [64500], action = "challenge" })
+}
+
+# Let the API through bot protection and the security level (bypass skips: under_attack, managed_waf, rate_limit,
+# bot_protection, reputation)
+resource "cubepath_cdn_waf_rule" "api_bypass" {
+  zone_uuid        = cubepath_cdn_zone.main.id
+  name             = "api-without-challenges"
+  rule_type        = "bypass"
+  priority         = 10
+  action_config    = jsonencode({ skip = ["bot_protection", "reputation"] })
+  match_conditions = jsonencode({ path_pattern = "/api/*" })
+}
+
+# Rate limit by JA4 TLS fingerprint, counting only failed logins. One fingerprint is shared by every client built on
+# the same TLS library, often millions of browsers: use it against tools, not to tell visitors apart.
+resource "cubepath_cdn_waf_rule" "login_ja4" {
+  zone_uuid = cubepath_cdn_zone.main.id
+  name      = "login-failures-by-ja4"
+  rule_type = "rate_limit"
+  priority  = 110
+  action_config = jsonencode({
+    requests           = 20
+    period             = 60
+    by                 = "ja4"
+    count_status       = [401, 403]
+    action             = "block"
+    mitigation_timeout = 600
+  })
+  match_conditions = jsonencode({ path_pattern = "/login" })
 }
 
 output "cdn_domain" {
