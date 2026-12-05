@@ -35,7 +35,7 @@ func (d *kubeconfigDataSource) Metadata(_ context.Context, req datasource.Metada
 
 func (d *kubeconfigDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Fetches the kubeconfig for a Kubernetes cluster.",
+		Description: "Fetches the kubeconfig for a Kubernetes cluster. The kubeconfig changes when it is regenerated from the panel, the API or cubecli, and when CubePath renews it automatically 30 days before it expires (each one lasts 1 year). The next plan or refresh reads the new one, so everything built from this value (providers configured from it, outputs, files, secrets in other systems) must be applied again to pick it up.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description: "Placeholder identifier.",
@@ -46,7 +46,7 @@ func (d *kubeconfigDataSource) Schema(_ context.Context, _ datasource.SchemaRequ
 				Required:    true,
 			},
 			"kubeconfig": schema.StringAttribute{
-				Description: "The kubeconfig YAML content for connecting to the cluster.",
+				Description: "The kubeconfig YAML content for connecting to the cluster. It is replaced after a regeneration or an automatic renewal; the previous one stops working after a regeneration.",
 				Computed:    true,
 				Sensitive:   true,
 			},

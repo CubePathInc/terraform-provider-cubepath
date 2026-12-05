@@ -79,6 +79,8 @@ resource "cubepath_kubernetes_addon" "cert_manager" {
 }
 
 # --- Kubeconfig ---
+# The kubeconfig changes after a regeneration or the yearly automatic renewal.
+# Apply again to read the new one and to refresh anything built from it.
 
 data "cubepath_kubernetes_kubeconfig" "main" {
   cluster_id = cubepath_kubernetes_cluster.main.id

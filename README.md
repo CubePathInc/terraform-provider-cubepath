@@ -133,7 +133,7 @@ resource "cubepath_vps" "web" {
 - `cubepath_kubernetes_versions` - List Kubernetes versions
 - `cubepath_kubernetes_plans` - List Kubernetes node plans
 - `cubepath_kubernetes_addons` - List Kubernetes addons
-- `cubepath_kubeconfig` - Get cluster kubeconfig
+- `cubepath_kubernetes_kubeconfig` - Get cluster kubeconfig (it changes after a regeneration or the yearly renewal)
 - `cubepath_availability_groups` - List availability groups for a project
 - `cubepath_object_storage_tiers` - List Object Storage tiers with endpoint, prices and free tier
 - `cubepath_object_storage_bucket` - Look up an Object Storage bucket by name or UUID

@@ -3,12 +3,12 @@
 page_title: "cubepath_kubernetes_kubeconfig Data Source - cubepath"
 subcategory: ""
 description: |-
-  Fetches the kubeconfig for a Kubernetes cluster.
+  Fetches the kubeconfig for a Kubernetes cluster. The kubeconfig changes when it is regenerated from the panel, the API or cubecli, and when CubePath renews it automatically 30 days before it expires (each one lasts 1 year). The next plan or refresh reads the new one, so everything built from this value (providers configured from it, outputs, files, secrets in other systems) must be applied again to pick it up.
 ---
 
 # cubepath_kubernetes_kubeconfig (Data Source)
 
-Fetches the kubeconfig for a Kubernetes cluster.
+Fetches the kubeconfig for a Kubernetes cluster. The kubeconfig changes when it is regenerated from the panel, the API or cubecli, and when CubePath renews it automatically 30 days before it expires (each one lasts 1 year). The next plan or refresh reads the new one, so everything built from this value (providers configured from it, outputs, files, secrets in other systems) must be applied again to pick it up.
 
 
 
@@ -22,4 +22,4 @@ Fetches the kubeconfig for a Kubernetes cluster.
 ### Read-Only
 
 - `id` (String) Placeholder identifier.
-- `kubeconfig` (String, Sensitive) The kubeconfig YAML content for connecting to the cluster.
+- `kubeconfig` (String, Sensitive) The kubeconfig YAML content for connecting to the cluster. It is replaced after a regeneration or an automatic renewal; the previous one stops working after a regeneration.
