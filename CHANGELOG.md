@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.0 (2026-12-05)
 
 - `cubepath_cdn_zone`: new `bot_protection` attribute (`mode` off, log, challenge or block; `ai_crawlers` allow or
   block), `security_level` attribute (off, low, medium or high; the under attack mode is not a level) and read only
@@ -9,6 +9,12 @@
 - `cubepath_cdn_waf_rule`: `action_config` and `match_conditions` stay free JSON, now checked before the plan for the
   `action` of firewall and rate limit rules (block, challenge, allow), the five `skip` values of bypass rules,
   the `by`, `period` and `count_status` of rate limits and `ja4` fingerprints. Documented with examples.
+- The provider is built with Go 1.25.5 (it was 1.21) and `golang.org/x/crypto` 0.55.0, so its connections to the
+  CubePath API negotiate the post-quantum key exchange X25519MLKEM768. Building it from source now needs Go 1.25.5
+  or later.
+
+## 0.13.0 (2026-11-25)
+
 - `cubepath_cdn_zone`: new `managed_waf` attribute (`mode` off or log, `level` 1 or 2, `exclude_rule_ids`,
   `exclude_categories`) for the managed WAF in detection mode. It logs what its rule set finds and blocks
   nothing. It is a nested attribute (`managed_waf = { ... }`), not a block. If omitted, the current setting is kept.
