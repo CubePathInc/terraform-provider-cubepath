@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.0 (2026-12-05)
+
+- `cubepath_kubernetes_kubeconfig`: its value changes when the cluster's kubeconfig is regenerated (panel, API or
+  `cubecli kubernetes kubeconfig regenerate`) and at its yearly automatic renewal, 30 days before it expires.
+  Anything configured from it (a `kubernetes` or `helm` provider, outputs, files) has to be applied again. The README
+  called it `cubepath_kubeconfig`.
+
 ## 0.14.0 (2026-12-05)
 
 - `cubepath_cdn_zone`: new `bot_protection` attribute (`mode` off, log, challenge or block; `ai_crawlers` allow or
