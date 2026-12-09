@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- `cubepath_dns_zone` and the `cubepath_dns_zones` data source: new read only `verification_txt_name` and
+  `verification_txt_value` attributes with the TXT record that proves you own the domain (null when no proof is
+  needed). Publish it in the DNS that serves the domain now, then verify the zone.
+- A 429 from the API is no longer retried blindly. The provider waits for the `Retry-After` the API sends (up to 30
+  seconds) and retries; if the wait is longer, or the retries run out, it stops and shows the API's own message (for
+  example the daily limit of floating IP releases) instead of `max retries exceeded`. Retries of 5xx errors are
+  unchanged.
+
 ## 0.15.0 (2026-12-05)
 
 - `cubepath_kubernetes_kubeconfig`: its value changes when the cluster's kubeconfig is regenerated (panel, API or

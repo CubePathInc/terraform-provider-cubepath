@@ -9,6 +9,10 @@ type DNSZone struct {
 	Nameservers  []string `json:"nameservers"`
 	ProjectID    int      `json:"project_id"`
 	CreatedAt    string   `json:"created_at"`
+	// VerificationTXTName and VerificationTXTValue are the ownership proof to publish as a TXT
+	// record in the DNS that serves the domain now. Nil when no proof is needed.
+	VerificationTXTName  *string `json:"verification_txt_name"`
+	VerificationTXTValue *string `json:"verification_txt_value"`
 }
 
 // DNSRecord represents a DNS record

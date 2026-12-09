@@ -35,3 +35,5 @@ Manages a DNS zone on CubePath Cloud.
 - `nameservers` (List of String) Assigned nameservers for the zone.
 - `records_count` (Number) Number of DNS records in the zone.
 - `status` (String) The status of the DNS zone.
+- `verification_txt_name` (String) Name of the TXT record that proves you own the domain. Null when no proof is needed. Publish it in the DNS that serves the domain now, then verify the zone.
+- `verification_txt_value` (String) Value of the ownership TXT record. Null when no proof is needed.

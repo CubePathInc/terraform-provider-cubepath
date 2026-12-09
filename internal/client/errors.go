@@ -2,9 +2,12 @@ package client
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
+	"time"
 )
 
 // APIError represents an error returned by the CubePath API
@@ -12,6 +15,8 @@ type APIError struct {
 	StatusCode int
 	Message    string
 	Detail     string
+	// RetryAfter is the wait the API asked for in the Retry-After header, zero when absent.
+	RetryAfter time.Duration
 }
 
 // Error implements the error interface
@@ -49,6 +54,17 @@ func (e *APIError) IsServerError() bool {
 
 // parseAPIError parses an HTTP response into an APIError
 func parseAPIError(resp *http.Response) error {
+	err := parseAPIErrorBody(resp)
+	var apiErr *APIError
+	if errors.As(err, &apiErr) {
+		if secs, convErr := strconv.Atoi(resp.Header.Get("Retry-After")); convErr == nil && secs > 0 {
+			apiErr.RetryAfter = time.Duration(secs) * time.Second
+		}
+	}
+	return err
+}
+
+func parseAPIErrorBody(resp *http.Response) error {
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return &APIError{

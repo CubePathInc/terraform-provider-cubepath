@@ -33,6 +33,9 @@ type dnsZoneModel struct {
 	Domain       types.String `tfsdk:"domain"`
 	Status       types.String `tfsdk:"status"`
 	RecordsCount types.Int64  `tfsdk:"records_count"`
+
+	VerificationTXTName  types.String `tfsdk:"verification_txt_name"`
+	VerificationTXTValue types.String `tfsdk:"verification_txt_value"`
 }
 
 func (d *dnsZonesDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -66,6 +69,14 @@ func (d *dnsZonesDataSource) Schema(_ context.Context, _ datasource.SchemaReques
 						},
 						"records_count": schema.Int64Attribute{
 							Description: "Number of records in the zone.",
+							Computed:    true,
+						},
+						"verification_txt_name": schema.StringAttribute{
+							Description: "Name of the TXT record that proves you own the domain. Null when no proof is needed.",
+							Computed:    true,
+						},
+						"verification_txt_value": schema.StringAttribute{
+							Description: "Value of the ownership TXT record. Null when no proof is needed.",
 							Computed:    true,
 						},
 					},
@@ -105,6 +116,9 @@ func (d *dnsZonesDataSource) Read(ctx context.Context, req datasource.ReadReques
 			Domain:       types.StringValue(z.Domain),
 			Status:       types.StringValue(z.Status),
 			RecordsCount: types.Int64Value(int64(z.RecordsCount)),
+
+			VerificationTXTName:  types.StringPointerValue(z.VerificationTXTName),
+			VerificationTXTValue: types.StringPointerValue(z.VerificationTXTValue),
 		})
 	}
 

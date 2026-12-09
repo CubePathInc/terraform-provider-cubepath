@@ -39,6 +39,9 @@ type dnsZoneResourceModel struct {
 	Nameservers  types.List   `tfsdk:"nameservers"`
 	CreatedAt    types.String `tfsdk:"created_at"`
 
+	VerificationTXTName  types.String `tfsdk:"verification_txt_name"`
+	VerificationTXTValue types.String `tfsdk:"verification_txt_value"`
+
 	SOARefresh    types.Int64  `tfsdk:"soa_refresh"`
 	SOARetry      types.Int64  `tfsdk:"soa_retry"`
 	SOAExpire     types.Int64  `tfsdk:"soa_expire"`
@@ -105,6 +108,15 @@ func (r *dnsZoneResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 				Description: "When the zone was created.",
 				Computed:    true,
 			},
+			"verification_txt_name": schema.StringAttribute{
+				Description: "Name of the TXT record that proves you own the domain. Null when no proof is needed. " +
+					"Publish it in the DNS that serves the domain now, then verify the zone.",
+				Computed: true,
+			},
+			"verification_txt_value": schema.StringAttribute{
+				Description: "Value of the ownership TXT record. Null when no proof is needed.",
+				Computed:    true,
+			},
 		},
 	}
 }
@@ -148,6 +160,8 @@ func (r *dnsZoneResource) Create(ctx context.Context, req resource.CreateRequest
 	plan.ProjectID = types.Int64Value(int64(zone.ProjectID))
 	plan.RecordsCount = types.Int64Value(int64(zone.RecordsCount))
 	plan.CreatedAt = types.StringValue(zone.CreatedAt)
+	plan.VerificationTXTName = types.StringPointerValue(zone.VerificationTXTName)
+	plan.VerificationTXTValue = types.StringPointerValue(zone.VerificationTXTValue)
 
 	nameservers, diags := types.ListValueFrom(ctx, types.StringType, zone.Nameservers)
 	resp.Diagnostics.Append(diags...)
@@ -185,6 +199,8 @@ func (r *dnsZoneResource) Read(ctx context.Context, req resource.ReadRequest, re
 	state.ProjectID = types.Int64Value(int64(zone.ProjectID))
 	state.RecordsCount = types.Int64Value(int64(zone.RecordsCount))
 	state.CreatedAt = types.StringValue(zone.CreatedAt)
+	state.VerificationTXTName = types.StringPointerValue(zone.VerificationTXTName)
+	state.VerificationTXTValue = types.StringPointerValue(zone.VerificationTXTValue)
 
 	nameservers, diags := types.ListValueFrom(ctx, types.StringType, zone.Nameservers)
 	resp.Diagnostics.Append(diags...)
@@ -231,6 +247,8 @@ func (r *dnsZoneResource) Update(ctx context.Context, req resource.UpdateRequest
 	plan.ProjectID = types.Int64Value(int64(zone.ProjectID))
 	plan.RecordsCount = types.Int64Value(int64(zone.RecordsCount))
 	plan.CreatedAt = types.StringValue(zone.CreatedAt)
+	plan.VerificationTXTName = types.StringPointerValue(zone.VerificationTXTName)
+	plan.VerificationTXTValue = types.StringPointerValue(zone.VerificationTXTValue)
 	nameservers, diags := types.ListValueFrom(ctx, types.StringType, zone.Nameservers)
 	resp.Diagnostics.Append(diags...)
 	plan.Nameservers = nameservers

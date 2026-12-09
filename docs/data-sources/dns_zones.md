@@ -29,3 +29,5 @@ Read-Only:
 - `records_count` (Number) Number of records in the zone.
 - `status` (String) The zone status.
 - `uuid` (String) The UUID of the DNS zone.
+- `verification_txt_name` (String) Name of the TXT record that proves you own the domain. Null when no proof is needed.
+- `verification_txt_value` (String) Value of the ownership TXT record. Null when no proof is needed.
