@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.16.0 (2026-12-09)
 
 - `cubepath_dns_zone` and the `cubepath_dns_zones` data source: new read only `verification_txt_name` and
   `verification_txt_value` attributes with the TXT record that proves you own the domain (null when no proof is
