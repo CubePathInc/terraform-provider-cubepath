@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/cubepath/terraform-provider-cubepath/internal/client"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -59,6 +60,8 @@ type managedDatabasePlanModel struct {
 	StorageGB    types.Int64   `tfsdk:"storage_gb"`
 	MaxReplicas  types.Int64   `tfsdk:"max_replicas"`
 	PricePerHour types.Float64 `tfsdk:"price_per_hour"`
+	Versions     types.List    `tfsdk:"versions"`
+	Limits       types.Map     `tfsdk:"limits"`
 }
 
 func (d *managedDatabasePlansDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -67,7 +70,7 @@ func (d *managedDatabasePlansDataSource) Metadata(_ context.Context, req datasou
 
 func (d *managedDatabasePlansDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Lists the Managed Database plans, cheapest first. Sizes and prices are per node: " +
+		Description: "Lists the Managed Database plans, cheapest first, with the engine versions and the limits of each. Sizes and prices are per node: " +
 			"a database costs price_per_hour x replicas.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
@@ -75,9 +78,9 @@ func (d *managedDatabasePlansDataSource) Schema(_ context.Context, _ datasource.
 				Computed:    true,
 			},
 			"engine": schema.StringAttribute{
-				Description: "Only list plans of this engine: mysql, postgresql or valkey.",
+				Description: "Only list plans of this engine: mysql, postgresql, valkey, clickhouse or kafka.",
 				Optional:    true,
-				Validators:  []validator.String{StringOneOf("mysql", "postgresql", "valkey")},
+				Validators:  []validator.String{StringOneOf("mysql", "postgresql", "valkey", "clickhouse", "kafka")},
 			},
 			"location_name": schema.StringAttribute{
 				Description: "Only list plans of this location (for example eu-bcn-1).",
@@ -98,6 +101,19 @@ func (d *managedDatabasePlansDataSource) Schema(_ context.Context, _ datasource.
 						"storage_gb":     schema.Int64Attribute{Description: "Storage per node, in GB.", Computed: true},
 						"max_replicas":   schema.Int64Attribute{Description: "Maximum number of nodes.", Computed: true},
 						"price_per_hour": schema.Float64Attribute{Description: "Price per node per hour.", Computed: true},
+						"versions": schema.ListAttribute{
+							Description: "Engine versions a database on this plan can be created with, newest first (the " +
+								"first is the default). Use one as the version of cubepath_managed_database.",
+							Computed:    true,
+							ElementType: types.StringType,
+						},
+						"limits": schema.MapAttribute{
+							Description: "Limits of the plan that matter to a customer, by name (for example max_partitions " +
+								"and max_partitions_per_topic for kafka, max_table_num_to_throw for clickhouse). A limit " +
+								"the plan does not set is null.",
+							Computed:    true,
+							ElementType: types.Int64Type,
+						},
 					},
 				},
 			},
@@ -131,7 +147,16 @@ func (d *managedDatabasePlansDataSource) Read(ctx context.Context, req datasourc
 			continue
 		}
 		for _, p := range loc.Plans {
+			versions, d := types.ListValueFrom(ctx, types.StringType, append([]string{}, p.Versions...))
+			resp.Diagnostics.Append(d...)
+			limits := make(map[string]attr.Value, len(p.Limits))
+			for name, v := range p.Limits {
+				limits[name] = int64OrNull(v)
+			}
+			limitsValue, d := types.MapValue(types.Int64Type, limits)
+			resp.Diagnostics.Append(d...)
 			state.Plans = append(state.Plans, managedDatabasePlanModel{
+				Versions: versions, Limits: limitsValue,
 				UUID:         types.StringValue(p.UUID),
 				Name:         types.StringValue(p.Name),
 				Description:  types.StringValue(p.Description),
@@ -167,6 +192,18 @@ type managedDatabaseCredentialsModel struct {
 	Username          types.String `tfsdk:"username"`
 	Password          types.String `tfsdk:"password"`
 	URI               types.String `tfsdk:"uri"`
+	ReadHost          types.String `tfsdk:"read_host"`
+	Endpoints         types.List   `tfsdk:"endpoints"`
+	ConnectionOptions types.Map    `tfsdk:"connection_options"`
+}
+
+var managedDatabaseEndpointAttrTypes = map[string]attr.Type{
+	"name":     types.StringType,
+	"role":     types.StringType,
+	"protocol": types.StringType,
+	"host":     types.StringType,
+	"port":     types.Int64Type,
+	"tls":      types.BoolType,
 }
 
 func (d *managedDatabaseCredentialsDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -175,7 +212,7 @@ func (d *managedDatabaseCredentialsDataSource) Metadata(_ context.Context, req d
 
 func (d *managedDatabaseCredentialsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Reads the admin connection credentials of an active managed database. Needs an API token " +
+		Description: "Reads the admin connection credentials of an active managed database, with its endpoints and connection options. Needs an API token " +
 			"with managed_database:write; every read is recorded in the activity log and the API allows " +
 			"10 reads every 5 minutes.",
 		Attributes: map[string]schema.Attribute{
@@ -189,9 +226,35 @@ func (d *managedDatabaseCredentialsDataSource) Schema(_ context.Context, _ datas
 			"username": schema.StringAttribute{Description: "Admin username.", Computed: true},
 			"password": schema.StringAttribute{Description: "Admin password.", Computed: true, Sensitive: true},
 			"uri": schema.StringAttribute{
-				Description: "Connection URI (mysql://, postgresql:// or redis://) with the credentials.",
+				Description: "Connection URI with the credentials (mysql://, postgresql://, redis:// or clickhouse://). " +
+					"For kafka it is the bootstrap host:port, with no credentials.",
+				Computed:  true,
+				Sensitive: true,
+			},
+			"read_host": schema.StringAttribute{
+				Description: "Host for reads, the healthy replicas (same port and credentials as host). Null for " +
+					"engines without one, such as clickhouse and kafka.",
+				Computed: true,
+			},
+			"endpoints": schema.ListNestedAttribute{
+				Description: "Every address a client connects to. Role is primary, read, bootstrap (kafka: the " +
+					"address that finds the brokers) or broker (kafka: one server).",
+				Computed: true,
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"name":     schema.StringAttribute{Description: "Name of the endpoint (for example native or https in clickhouse).", Computed: true},
+						"role":     schema.StringAttribute{Description: "primary, read, bootstrap or broker.", Computed: true},
+						"protocol": schema.StringAttribute{Description: "mysql, postgresql, redis, clickhouse-native, https or kafka.", Computed: true},
+						"host":     schema.StringAttribute{Description: "Host to connect to.", Computed: true},
+						"port":     schema.Int64Attribute{Description: "Port to connect to.", Computed: true},
+						"tls":      schema.BoolAttribute{Description: "Whether the connection is encrypted.", Computed: true},
+					},
+				},
+			},
+			"connection_options": schema.MapAttribute{
+				Description: "Client settings that are not a host or a port. Kafka: security_protocol and sasl_mechanism.",
 				Computed:    true,
-				Sensitive:   true,
+				ElementType: types.StringType,
 			},
 		},
 	}
@@ -222,5 +285,20 @@ func (d *managedDatabaseCredentialsDataSource) Read(ctx context.Context, req dat
 	state.Username = types.StringValue(creds.Username)
 	state.Password = types.StringValue(creds.Password)
 	state.URI = types.StringValue(creds.URI)
+	state.ReadHost = stringOrNull(creds.ReadHost)
+
+	endpoints := make([]attr.Value, 0, len(creds.Endpoints))
+	for _, e := range creds.Endpoints {
+		endpoints = append(endpoints, types.ObjectValueMust(managedDatabaseEndpointAttrTypes, map[string]attr.Value{
+			"name": types.StringValue(e.Name), "role": types.StringValue(e.Role), "protocol": types.StringValue(e.Protocol),
+			"host": types.StringValue(e.Host), "port": types.Int64Value(int64(e.Port)), "tls": types.BoolValue(e.TLS),
+		}))
+	}
+	state.Endpoints = types.ListValueMust(types.ObjectType{AttrTypes: managedDatabaseEndpointAttrTypes}, endpoints)
+	options := make(map[string]attr.Value, len(creds.ConnectionOptions))
+	for k, v := range creds.ConnectionOptions {
+		options[k] = types.StringValue(v)
+	}
+	state.ConnectionOptions = types.MapValueMust(types.StringType, options)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }

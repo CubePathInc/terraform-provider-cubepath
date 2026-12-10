@@ -51,8 +51,9 @@ type managedDatabaseResourceModel struct {
 	Replicas            types.Int64    `tfsdk:"replicas"`
 	Topology            types.String   `tfsdk:"topology"`
 	BackupEnabled       types.Bool     `tfsdk:"backup_enabled"`
-	BackupScheduleCron  types.String   `tfsdk:"backup_schedule_cron"`
+	BackupHourUTC       types.Int64    `tfsdk:"backup_hour_utc"`
 	BackupRetentionDays types.Int64    `tfsdk:"backup_retention_days"`
+	AllowedCIDRs        types.Set      `tfsdk:"allowed_cidrs"`
 	Config              types.Map      `tfsdk:"config"`
 	Protected           types.Bool     `tfsdk:"protected"`
 	Status              types.String   `tfsdk:"status"`
@@ -70,8 +71,9 @@ func (r *managedDatabaseResource) Metadata(_ context.Context, req resource.Metad
 
 func (r *managedDatabaseResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages a CubePath Managed Database: a highly available MySQL, PostgreSQL or Valkey " +
-			"cluster with one node per replica. The plan sets the location and the per-node size; " +
+		Description: "Manages a CubePath Managed Database: MySQL, PostgreSQL, Valkey, ClickHouse or Apache Kafka, " +
+			"on one dedicated server per node (1, or 3 for high availability where the engine offers it). " +
+			"The plan sets the location and the per-node size; " +
 			"see the cubepath_managed_database_plans data source. Connection credentials are read with the " +
 			"cubepath_managed_database_credentials data source. Destroying it deletes all its data. " +
 			"Import with the database UUID; config is not readable from the API and imports empty.",
@@ -96,14 +98,15 @@ func (r *managedDatabaseResource) Schema(ctx context.Context, _ resource.SchemaR
 				Optional:    true,
 			},
 			"engine": schema.StringAttribute{
-				Description:   "Database engine: mysql, postgresql or valkey. Changing it forces a new database.",
+				Description:   "Database engine: mysql, postgresql, valkey, clickhouse or kafka. Changing it forces a new database.",
 				Required:      true,
-				Validators:    []validator.String{StringOneOf("mysql", "postgresql", "valkey")},
+				Validators:    []validator.String{StringOneOf("mysql", "postgresql", "valkey", "clickhouse", "kafka")},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"version": schema.StringAttribute{
-				Description: "Engine version. Versions are pinned (mysql 8.0.39, postgresql 17.5.0, valkey 7.2.11 at " +
-					"the time of writing). Changing it forces a new database.",
+				Description: "Engine version, as a series (for example 8.4 for mysql or 17 for postgresql). The versions a " +
+					"plan accepts are in the versions attribute of the cubepath_managed_database_plans data source. " +
+					"Changing it forces a new database.",
 				Required:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
@@ -113,15 +116,17 @@ func (r *managedDatabaseResource) Schema(ctx context.Context, _ resource.SchemaR
 				Required: true,
 			},
 			"replicas": schema.Int64Attribute{
-				Description: "Number of nodes (one dedicated server each). At least 3 for mysql and 2 for postgresql " +
-					"and valkey, at most the plan's max_replicas. Defaults to 3. Can be changed in place.",
+				Description: "Number of nodes (one dedicated server each): 1, or 3 for high availability, at most the " +
+					"plan's max_replicas. ClickHouse and Apache Kafka run on 1 for now. Defaults to 1. " +
+					"Can be changed in place.",
 				Optional:      true,
 				Computed:      true,
+				Validators:    []validator.Int64{Int64OneOf(1, 3)},
 				PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
 			},
 			"topology": schema.StringAttribute{
-				Description: "Cluster topology. Defaults to mgr for mysql and replication for postgresql and valkey. " +
-					"Changing it forces a new database.",
+				Description: "Cluster topology. Defaults per engine: mgr for mysql, replication for postgresql and valkey, " +
+					"replicated for clickhouse and kraft for kafka. Changing it forces a new database.",
 				Optional: true,
 				Computed: true,
 				PlanModifiers: []planmodifier.String{
@@ -130,24 +135,33 @@ func (r *managedDatabaseResource) Schema(ctx context.Context, _ resource.SchemaR
 				},
 			},
 			"backup_enabled": schema.BoolAttribute{
-				Description:   "Whether the backup policy is enabled. Setting backup_schedule_cron enables it.",
-				Optional:      true,
+				Description:   "Whether backups are on. They always are: the platform backs up every database daily.",
 				Computed:      true,
 				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 			},
-			"backup_schedule_cron": schema.StringAttribute{
-				Description: "Backup schedule as a 5-field cron expression (minute hour day month weekday), in UTC. " +
-					"The API cannot clear a schedule once set; disable backups with backup_enabled = false instead.",
+			"backup_hour_utc": schema.Int64Attribute{
+				Description: "Hour of the day (UTC, 0 to 23) the daily full backup starts. If omitted, the platform " +
+					"chooses one.",
 				Optional:      true,
 				Computed:      true,
-				PlanModifiers: []planmodifier.String{keepStateWhenUnset{}},
+				Validators:    []validator.Int64{Int64Between(0, 23)},
+				PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
 			},
 			"backup_retention_days": schema.Int64Attribute{
-				Description:   "Days to keep each backup, 1 to 365. Defaults to 7.",
+				Description:   "Days to keep each backup: 1 to 30 (1 to 25 for clickhouse and kafka). Defaults to 7.",
 				Optional:      true,
 				Computed:      true,
-				Validators:    []validator.Int64{Int64Between(1, 365)},
+				Validators:    []validator.Int64{Int64Between(1, 30)},
 				PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
+			},
+			"allowed_cidrs": schema.SetAttribute{
+				Description: "Networks that can connect, as IPv4 or IPv6 CIDRs (at most 32; private, loopback, " +
+					"link-local and carrier-grade NAT ranges are refused). A single address is a /32 or /128. " +
+					"If omitted, the database accepts connections from any address. Can be changed in place; " +
+					"removing it opens the database again.",
+				Optional:    true,
+				ElementType: types.StringType,
+				Validators:  []validator.Set{SetSizeBetween(1, 32)},
 			},
 			"config": schema.MapAttribute{
 				Description: "Engine parameters to tune, as strings (for example max_connections = \"500\"). Only the " +
@@ -239,11 +253,16 @@ func (r *managedDatabaseResource) Create(ctx context.Context, req resource.Creat
 		Replicas:  knownInt(plan.Replicas),
 		Topology:  knownString(plan.Topology),
 	}
-	if cron := knownString(plan.BackupScheduleCron); cron != nil {
-		createReq.Backup = &client.ManagedDatabaseBackup{ScheduleCron: *cron}
-		if days := knownInt(plan.BackupRetentionDays); days != nil {
+	hour, days := knownInt(plan.BackupHourUTC), knownInt(plan.BackupRetentionDays)
+	if hour != nil || days != nil {
+		createReq.Backup = &client.ManagedDatabaseBackup{HourUTC: hour}
+		if days != nil {
 			createReq.Backup.RetentionDays = *days
 		}
+	}
+	createReq.AllowedCIDRs = stringsFromSet(ctx, plan.AllowedCIDRs, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
 	}
 
 	// The platform builds a limited number of databases at a time and answers 409 meanwhile.
@@ -268,22 +287,12 @@ func (r *managedDatabaseResource) Create(ctx context.Context, req resource.Creat
 		return
 	}
 
-	// Backup flag and label are not part of the create request.
+	// The label is not part of the create request.
 	updateReq := &client.UpdateManagedDatabaseRequest{}
 	if label := knownString(plan.Label); label != nil && *label != "" {
 		updateReq.Label = label
 	}
-	backup := &client.ManagedDatabaseBackupUpdate{}
-	if enabled := knownBool(plan.BackupEnabled); enabled != nil && *enabled != md.BackupEnabled {
-		backup.Enabled = enabled
-	}
-	if days := knownInt(plan.BackupRetentionDays); days != nil && *days != md.BackupRetentionDays {
-		backup.RetentionDays = days
-	}
-	if backup.Enabled != nil || backup.RetentionDays != nil {
-		updateReq.Backup = backup
-	}
-	if updateReq.Label != nil || updateReq.Backup != nil {
+	if updateReq.Label != nil {
 		if err := r.client.ManagedDatabases.Update(ctx, created.UUID, updateReq); err != nil {
 			resp.Diagnostics.AddError("Error updating managed database", err.Error())
 			return
@@ -378,17 +387,23 @@ func (r *managedDatabaseResource) Update(ctx context.Context, req resource.Updat
 		changed = true
 	}
 	backup := &client.ManagedDatabaseBackupUpdate{}
-	if !plan.BackupScheduleCron.IsNull() && !plan.BackupScheduleCron.Equal(state.BackupScheduleCron) {
-		backup.ScheduleCron = knownString(plan.BackupScheduleCron)
+	if !plan.BackupHourUTC.IsUnknown() && !plan.BackupHourUTC.Equal(state.BackupHourUTC) {
+		backup.HourUTC = knownInt(plan.BackupHourUTC)
 	}
 	if !plan.BackupRetentionDays.IsUnknown() && !plan.BackupRetentionDays.Equal(state.BackupRetentionDays) {
 		backup.RetentionDays = knownInt(plan.BackupRetentionDays)
 	}
-	if !plan.BackupEnabled.IsUnknown() && !plan.BackupEnabled.Equal(state.BackupEnabled) {
-		backup.Enabled = knownBool(plan.BackupEnabled)
-	}
-	if backup.ScheduleCron != nil || backup.RetentionDays != nil || backup.Enabled != nil {
+	if backup.HourUTC != nil || backup.RetentionDays != nil {
 		updateReq.Backup = backup
+		changed = true
+	}
+	if !sameCIDRs(ctx, plan.AllowedCIDRs, state.AllowedCIDRs) {
+		cidrs := stringsFromSet(ctx, plan.AllowedCIDRs, &resp.Diagnostics)
+		if len(cidrs) > 0 {
+			updateReq.AllowedCIDRs = cidrs
+		} else {
+			updateReq.OpenToAnyAddress = true
+		}
 		changed = true
 	}
 	if changed {
@@ -646,7 +661,12 @@ func mapManagedDatabaseToState(state *managedDatabaseResourceModel, md *client.M
 	state.Replicas = types.Int64Value(int64(md.Replicas))
 	state.Status = types.StringValue(md.Status)
 	state.BackupEnabled = types.BoolValue(md.BackupEnabled)
-	state.BackupScheduleCron = stringOrNull(md.BackupScheduleCron)
+	if md.BackupHourUTC != nil {
+		state.BackupHourUTC = types.Int64Value(int64(*md.BackupHourUTC))
+	} else {
+		state.BackupHourUTC = types.Int64Null()
+	}
+	state.AllowedCIDRs = allowedCIDRsFromAPI(state.AllowedCIDRs, md.AllowedCIDRs)
 	state.BackupRetentionDays = types.Int64Value(int64(md.BackupRetentionDays))
 	state.Protected = types.BoolValue(md.Protected)
 	state.BillingType = types.StringValue(md.BillingType)

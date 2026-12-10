@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -250,6 +251,8 @@ type managedDatabaseUserModel struct {
 	ManagedDatabaseID types.String `tfsdk:"managed_database_id"`
 	Username          types.String `tfsdk:"username"`
 	Password          types.String `tfsdk:"password"`
+	AccessLevel       types.String `tfsdk:"access_level"`
+	DatabaseScope     types.Set    `tfsdk:"database_scope"`
 	Status            types.String `tfsdk:"status"`
 }
 
@@ -259,9 +262,11 @@ func (r *managedDatabaseUserResource) Metadata(_ context.Context, req resource.M
 
 func (r *managedDatabaseUserResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages a user inside a managed database. The platform grants its standard privileges; they " +
-			"cannot be customized. The password can never be read back from the API: it is kept in the " +
-			"Terraform state only. Import with managed_database_id/user_id (the password imports empty).",
+		Description: "Manages a user inside a managed database. The platform grants its standard privileges; in " +
+			"ClickHouse you choose the access level and the databases the user reaches. In Apache Kafka a new " +
+			"user can do nothing until it has cubepath_managed_database_acl rules. The password can never be " +
+			"read back from the API: it is kept in the Terraform state only. Import with " +
+			"managed_database_id/user_id (the password imports empty).",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:   "The UUID of the user.",
@@ -292,6 +297,24 @@ func (r *managedDatabaseUserResource) Schema(_ context.Context, _ resource.Schem
 						"Changing the password recreates the user."),
 				},
 			},
+			"access_level": schema.StringAttribute{
+				Description: "ClickHouse only: what the user can do, read, write or admin. Defaults to write. Can be " +
+					"changed in place. Other engines have no access levels and refuse a value.",
+				Optional:   true,
+				Computed:   true,
+				Validators: []validator.String{StringOneOf("read", "write", "admin")},
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"database_scope": schema.SetAttribute{
+				Description: "ClickHouse only: names of the databases (cubepath_managed_database_database) the user " +
+					"can reach. If omitted, the user reaches every database. Can be changed in place; removing it " +
+					"gives the user every database again.",
+				Optional:    true,
+				ElementType: types.StringType,
+				Validators:  []validator.Set{SetSizeBetween(1, 100)},
+			},
 			"status": schema.StringAttribute{
 				Description: "Status: pending, active, error or deleting.",
 				Computed:    true,
@@ -318,7 +341,15 @@ func (r *managedDatabaseUserResource) Create(ctx context.Context, req resource.C
 	if p := knownString(plan.Password); p != nil {
 		password = *p
 	}
-	created, err := r.client.ManagedDatabases.CreateUser(ctx, mdID, plan.Username.ValueString(), password)
+	createReq := &client.CreateManagedDatabaseUserRequest{Username: plan.Username.ValueString(), Password: password}
+	if level := knownString(plan.AccessLevel); level != nil {
+		createReq.AccessLevel = *level
+	}
+	createReq.DatabaseScope = stringsFromSet(ctx, plan.DatabaseScope, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	created, err := r.client.ManagedDatabases.CreateUser(ctx, mdID, createReq)
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating database user", err.Error())
 		return
@@ -343,8 +374,27 @@ func (r *managedDatabaseUserResource) Create(ctx context.Context, req resource.C
 		return
 	}
 
+	user, err := r.client.ManagedDatabases.GetUser(ctx, mdID, created.UUID)
+	if err != nil {
+		resp.Diagnostics.AddError("Error reading the database user", err.Error())
+		return
+	}
+	mapManagedDatabaseUser(&plan, user)
 	plan.Status = types.StringValue("active")
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+}
+
+// mapManagedDatabaseUser copies what the API reports about a user. The password is never
+// listed, so it is left as it is.
+func mapManagedDatabaseUser(state *managedDatabaseUserModel, user *client.ManagedDatabaseUser) {
+	state.Username = types.StringValue(user.Username)
+	state.Status = types.StringValue(user.Status)
+	state.AccessLevel = types.StringValue(user.AccessLevel)
+	if len(user.DatabaseScope) == 0 {
+		state.DatabaseScope = types.SetNull(types.StringType)
+	} else {
+		state.DatabaseScope = stringSetValue(user.DatabaseScope)
+	}
 }
 
 func (r *managedDatabaseUserResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -364,16 +414,63 @@ func (r *managedDatabaseUserResource) Read(ctx context.Context, req resource.Rea
 		return
 	}
 
-	state.Username = types.StringValue(user.Username)
-	state.Status = types.StringValue(user.Status)
+	mapManagedDatabaseUser(&state, user)
 	if state.Password.IsUnknown() {
 		state.Password = types.StringNull()
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
-func (r *managedDatabaseUserResource) Update(_ context.Context, _ resource.UpdateRequest, resp *resource.UpdateResponse) {
-	resp.Diagnostics.AddError("Update not supported", "Every attribute of a managed database user forces a new one.")
+// Update changes the access level and the databases of a user; the other attributes force a new user.
+func (r *managedDatabaseUserResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var plan, state managedDatabaseUserModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	mdID, id := state.ManagedDatabaseID.ValueString(), state.ID.ValueString()
+
+	change := &client.UpdateManagedDatabaseUserRequest{}
+	if level := knownString(plan.AccessLevel); level != nil && !plan.AccessLevel.Equal(state.AccessLevel) {
+		change.AccessLevel = *level
+	}
+	if !plan.DatabaseScope.Equal(state.DatabaseScope) {
+		change.DatabaseScope = stringsFromSet(ctx, plan.DatabaseScope, &resp.Diagnostics)
+		change.AllDatabases = len(change.DatabaseScope) == 0
+	}
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if change.AccessLevel != "" || change.DatabaseScope != nil || change.AllDatabases {
+		err := retryWhile(ctx, managedDatabaseObjectTimeout, managedDatabaseObjectPollInterval, isConflict, func() error {
+			return r.client.ManagedDatabases.UpdateUser(ctx, mdID, id, change)
+		})
+		if err != nil {
+			resp.Diagnostics.AddError("Error updating the database user", err.Error())
+			return
+		}
+		err = waitForObject(ctx, []string{"pending"}, []string{"active"}, func() (string, error) {
+			user, err := r.client.ManagedDatabases.GetUser(ctx, mdID, id)
+			if err != nil {
+				return "", err
+			}
+			return user.Status, nil
+		})
+		if err != nil {
+			resp.Diagnostics.AddError("Error waiting for the database user to be updated", err.Error())
+			return
+		}
+	}
+
+	user, err := r.client.ManagedDatabases.GetUser(ctx, mdID, id)
+	if err != nil {
+		resp.Diagnostics.AddError("Error reading the database user", err.Error())
+		return
+	}
+	mapManagedDatabaseUser(&plan, user)
+	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
 func (r *managedDatabaseUserResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
