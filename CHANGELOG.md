@@ -6,7 +6,8 @@
   `interruption` (`id`, `action`, `notice_at`, `action_at`, `hard_stop_at`) holds the notice while there is one, and
   `interruption_risk` is `normal` or `elevated`. An interrupted spot VPS is deleted; the next `terraform plan` drops it
   from the state and `terraform apply` creates it again.
-- `cubepath_vps_plans` data source: new `spot` attribute on each plan.
+- `cubepath_vps_plans` data source: new `spot` attribute on each plan. The data source now reads `GET /vps/plans`
+  instead of `GET /pricing`, which does not carry the spot flag.
 - New `cubepath_spot_event_rule` resource: sends the spot events (`vps.spot.interruption_notice`,
   `vps.spot.interrupted`, `vps.spot.interruption_risk`, `vps.spot.interruption_cancelled`) of the organization, or of
   one project, to an event destination (`cubepath_object_storage_event_destination`). Import with the rule UUID.

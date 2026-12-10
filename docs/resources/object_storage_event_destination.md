@@ -59,7 +59,7 @@ keeps the secret it got at creation.
 
 - `disabled_reason` (String) Why the destination is disabled: user, failing, admin or abuse.
 - `id` (String) The UUID of the destination.
-- `rules_count` (Number) Number of rules using the destination.
+- `rules_count` (Number) Number of bucket event rules using the destination. Spot event rules (`cubepath_spot_event_rule`) are not counted.
 - `signing_secret` (String, Sensitive) Secret (whsec_...) that signs every webhook delivery: CubePath-Signature carries v1=<hex HMAC-SHA256 of CubePath-Timestamp + "." + raw body>. Only known for destinations created by Terraform; null for channels and after an import.
 - `status` (String) active, disabled or auto_disabled.
 - `url_masked` (String) The webhook URL as the API shows it, masked.
