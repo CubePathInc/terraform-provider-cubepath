@@ -3,7 +3,9 @@ package provider
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"sort"
+	"strings"
 
 	"github.com/cubepath/terraform-provider-cubepath/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -66,7 +68,7 @@ func (r *spotEventRuleResource) Schema(_ context.Context, _ resource.SchemaReque
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"name": schema.StringAttribute{
-				Description: "Rule name: 1 to 64 letters, digits, hyphens and spaces.",
+				Description: "Rule name: 1 to 64 letters, digits, hyphens and spaces, with no hyphen at either end and no two hyphens in a row.",
 				Required:    true,
 			},
 			"destination_uuid": schema.StringAttribute{
@@ -119,6 +121,11 @@ func (r *spotEventRuleResource) Configure(_ context.Context, req resource.Config
 }
 
 func (r *spotEventRuleResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var name types.String
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("name"), &name)...)
+	if !name.IsNull() && !name.IsUnknown() {
+		resp.Diagnostics.Append(validateSpotRuleName(name.ValueString())...)
+	}
 	var events types.Set
 	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("events"), &events)...)
 	if resp.Diagnostics.HasError() || events.IsNull() || events.IsUnknown() {
@@ -130,6 +137,32 @@ func (r *spotEventRuleResource) ValidateConfig(ctx context.Context, req resource
 		}
 	}
 	resp.Diagnostics.Append(validateSpotEvents(stringsFromSet(ctx, events, &resp.Diagnostics))...)
+}
+
+var spotRuleNameChars = regexp.MustCompile(`^[a-zA-Z0-9\- ]+$`)
+
+// validateSpotRuleName applies the rules of the API: 1 to 64 letters, digits, hyphens and
+// spaces, no hyphen at either end and no two hyphens in a row (surrounding spaces are trimmed).
+func validateSpotRuleName(value string) diag.Diagnostics {
+	var diags diag.Diagnostics
+	v := strings.Trim(value, " ")
+	var problem string
+	switch {
+	case v == "":
+		problem = "The name cannot be empty."
+	case len(v) > 64:
+		problem = "The name cannot exceed 64 characters."
+	case !spotRuleNameChars.MatchString(v):
+		problem = "The name can only have letters, digits, hyphens and spaces."
+	case strings.HasPrefix(v, "-") || strings.HasSuffix(v, "-"):
+		problem = "The name cannot start or end with a hyphen."
+	case strings.Contains(v, "--"):
+		problem = "The name cannot contain consecutive hyphens."
+	}
+	if problem != "" {
+		diags.AddAttributeError(path.Root("name"), "Invalid name", problem)
+	}
+	return diags
 }
 
 func validateSpotEvents(values []string) diag.Diagnostics {

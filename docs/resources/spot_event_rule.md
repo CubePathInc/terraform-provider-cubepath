@@ -30,7 +30,7 @@ resource "cubepath_spot_event_rule" "failover" {
 
 - `destination_uuid` (String) UUID of the event destination. It must be enabled. Changing it forces a new rule.
 - `events` (Set of String) Event types: vps.spot.interruption_notice, vps.spot.interrupted, vps.spot.interruption_risk and/or vps.spot.interruption_cancelled (1 to 4).
-- `name` (String) Rule name: 1 to 64 letters, digits, hyphens and spaces.
+- `name` (String) Rule name: 1 to 64 letters, digits, hyphens and spaces, with no hyphen at either end and no two hyphens in a row.
 
 ### Optional
 

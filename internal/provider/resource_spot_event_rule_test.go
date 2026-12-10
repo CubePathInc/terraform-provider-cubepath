@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/cubepath/terraform-provider-cubepath/internal/client"
@@ -18,6 +19,19 @@ func TestValidateSpotEvents(t *testing.T) {
 	for _, bad := range [][]string{nil, {"notice"}, {"object.created"}} {
 		if d := validateSpotEvents(bad); !d.HasError() {
 			t.Fatalf("%v must be rejected", bad)
+		}
+	}
+}
+
+func TestValidateSpotRuleName(t *testing.T) {
+	for _, ok := range []string{"failover", "my rule-1", "a", strings.Repeat("a", 64)} {
+		if d := validateSpotRuleName(ok); d.HasError() {
+			t.Fatalf("%q must be accepted: %v", ok, d)
+		}
+	}
+	for _, bad := range []string{"", "   ", strings.Repeat("a", 65), "-rule", "rule-", "a--b", "rule_1", "rule.1", "rule\n"} {
+		if d := validateSpotRuleName(bad); !d.HasError() {
+			t.Fatalf("%q must be rejected", bad)
 		}
 	}
 }
