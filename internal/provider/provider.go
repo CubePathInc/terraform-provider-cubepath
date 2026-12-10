@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/cubepath/terraform-provider-cubepath/internal/client"
+	"github.com/cubepath/terraform-provider-cubepath/internal/cubecli"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
@@ -39,6 +40,11 @@ type cubePathProviderModel struct {
 	APIToken types.String `tfsdk:"api_token"`
 	BaseURL  types.String `tfsdk:"base_url"`
 
+	// cubecli profiles
+	Profile           types.String `tfsdk:"profile"`
+	CubecliConfigFile types.String `tfsdk:"cubecli_config_file"`
+	CubecliPath       types.String `tfsdk:"cubecli_path"`
+
 	// Timeouts
 	DefaultTimeout         types.Int64 `tfsdk:"default_timeout"`
 	VPSCreateTimeout       types.Int64 `tfsdk:"vps_create_timeout"`
@@ -63,9 +69,25 @@ func (p *cubePathProvider) Schema(_ context.Context, _ provider.SchemaRequest, r
 		Description: "Interact with CubePath Cloud API to manage infrastructure resources.",
 		Attributes: map[string]schema.Attribute{
 			"api_token": schema.StringAttribute{
-				Description: "API token for CubePath Cloud. Can also be set via CUBE_API_TOKEN environment variable.",
+				Description: "API token for CubePath Cloud. Can also be set via CUBE_API_TOKEN environment variable. " +
+					"Without it, the provider uses a cubecli profile (see profile).",
+				Optional:  true,
+				Sensitive: true,
+			},
+			"profile": schema.StringAttribute{
+				Description: "cubecli profile to authenticate with, from ~/.cubecli/config.json. Can also be set via " +
+					"CUBE_PROFILE environment variable; without either, the active cubecli profile is used. " +
+					"An explicit profile takes precedence over CUBE_API_TOKEN. Browser login profiles need cubecli " +
+					"with `cubecli auth token` installed, which refreshes the session.",
+				Optional: true,
+			},
+			"cubecli_config_file": schema.StringAttribute{
+				Description: "Path of the cubecli config file. Defaults to ~/.cubecli/config.json.",
 				Optional:    true,
-				Sensitive:   true,
+			},
+			"cubecli_path": schema.StringAttribute{
+				Description: "Path of the cubecli binary, used for browser login profiles. Defaults to cubecli in PATH.",
+				Optional:    true,
 			},
 			"base_url": schema.StringAttribute{
 				Description: "Base URL for the CubePath API. Defaults to https://api.cubepath.com. Can also be set via CUBE_API_URL environment variable.",
@@ -112,37 +134,17 @@ func (p *cubePathProvider) Configure(ctx context.Context, req provider.Configure
 		return
 	}
 
-	// If practitioner provided a configuration value for any of the
-	// attributes, it must be a known value.
-
-	// Get API token from config or environment
-	apiToken := os.Getenv("CUBE_API_TOKEN")
-	if !config.APIToken.IsNull() {
-		apiToken = config.APIToken.ValueString()
-	}
-
-	if apiToken == "" {
+	creds, baseURL, err := resolveAuth(config, os.Getenv)
+	if err != nil {
 		resp.Diagnostics.AddError(
-			"Missing API Token",
-			"The provider cannot create the CubePath API client as there is a missing or empty value for the API token. "+
-				"Set the api_token value in the configuration or use the CUBE_API_TOKEN environment variable. "+
-				"If either is already set, ensure the value is not empty.",
+			"Missing CubePath Credentials",
+			"The provider cannot create the CubePath API client: "+err.Error(),
 		)
 		return
 	}
 
-	// Get base URL from config or environment (always has default)
-	baseURL := os.Getenv("CUBE_API_URL")
-	if !config.BaseURL.IsNull() {
-		baseURL = config.BaseURL.ValueString()
-	}
-
-	if baseURL == "" {
-		baseURL = "https://api.cubepath.com"
-	}
-
 	// Create a new CubePath client using the configuration values
-	apiClient, err := client.NewClient(apiToken, baseURL, client.WithUserAgent(p.version))
+	apiClient, err := client.NewClient("", baseURL, client.WithUserAgent(p.version), client.WithTokenSource(creds))
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Unable to Create CubePath API Client",
@@ -157,6 +159,33 @@ func (p *cubePathProvider) Configure(ctx context.Context, req provider.Configure
 	// type Configure methods.
 	resp.DataSourceData = apiClient
 	resp.ResourceData = apiClient
+}
+
+// resolveAuth picks the credentials and the API URL. Credentials: api_token,
+// then profile, then CUBE_API_TOKEN, then CUBE_PROFILE, then the active cubecli
+// profile. API URL: base_url, then CUBE_API_URL, then the profile's, then the
+// default.
+func resolveAuth(config cubePathProviderModel, getenv func(string) string) (*cubecli.Credentials, string, error) {
+	creds, err := cubecli.Resolve(cubecli.Options{
+		APIToken:    config.APIToken.ValueString(),
+		Profile:     config.Profile.ValueString(),
+		EnvToken:    getenv("CUBE_API_TOKEN"),
+		EnvProfile:  getenv("CUBE_PROFILE"),
+		ConfigFile:  config.CubecliConfigFile.ValueString(),
+		CubecliPath: config.CubecliPath.ValueString(),
+	})
+	if err != nil {
+		return nil, "", err
+	}
+
+	baseURL := config.BaseURL.ValueString()
+	for _, candidate := range []string{getenv("CUBE_API_URL"), creds.APIURL, "https://api.cubepath.com"} {
+		if baseURL != "" {
+			break
+		}
+		baseURL = candidate
+	}
+	return creds, baseURL, nil
 }
 
 // DataSources defines the data sources implemented in the provider.

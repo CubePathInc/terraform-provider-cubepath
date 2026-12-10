@@ -16,11 +16,14 @@ Interact with CubePath Cloud API to manage infrastructure resources.
 
 ### Optional
 
-- `api_token` (String, Sensitive) API token for CubePath Cloud. Can also be set via CUBE_API_TOKEN environment variable.
+- `api_token` (String, Sensitive) API token for CubePath Cloud. Can also be set via CUBE_API_TOKEN environment variable. Without it, the provider uses a cubecli profile (see profile).
 - `baremetal_deploy_timeout` (Number) Timeout in seconds for baremetal deployment operations. Defaults to 1800 (30 minutes).
 - `base_url` (String) Base URL for the CubePath API. Defaults to https://api.cubepath.com. Can also be set via CUBE_API_URL environment variable.
+- `cubecli_config_file` (String) Path of the cubecli config file. Defaults to ~/.cubecli/config.json.
+- `cubecli_path` (String) Path of the cubecli binary, used for browser login profiles. Defaults to cubecli in PATH.
 - `default_timeout` (Number) Default timeout in seconds for API operations. Defaults to 300 (5 minutes).
 - `max_retries` (Number) Maximum number of retries for failed API requests. Defaults to 3.
+- `profile` (String) cubecli profile to authenticate with, from ~/.cubecli/config.json. Can also be set via CUBE_PROFILE environment variable; without either, the active cubecli profile is used. An explicit profile takes precedence over CUBE_API_TOKEN. Browser login profiles need cubecli with `cubecli auth token` installed, which refreshes the session.
 - `retry_wait_max` (Number) Maximum wait time in seconds between retries. Defaults to 30.
 - `retry_wait_min` (Number) Minimum wait time in seconds between retries. Defaults to 1.
 - `vps_create_timeout` (Number) Timeout in seconds for VPS creation operations. Defaults to 600 (10 minutes).

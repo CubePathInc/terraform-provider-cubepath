@@ -20,6 +20,7 @@ type Client struct {
 	httpClient *http.Client
 	baseURL    string
 	apiToken   string
+	tokens     TokenSource
 	userAgent  string
 
 	// Retry configuration
@@ -90,6 +91,20 @@ func WithUserAgent(version string) ClientOption {
 	}
 }
 
+// TokenSource supplies the API token of each request. It lets credentials that
+// expire (a cubecli browser login) be renewed while the provider runs.
+type TokenSource interface {
+	Token(ctx context.Context) (string, error)
+}
+
+// WithTokenSource authenticates every request with a token from ts instead of
+// the static API token.
+func WithTokenSource(ts TokenSource) ClientOption {
+	return func(c *Client) {
+		c.tokens = ts
+	}
+}
+
 // WithHTTPClient sets a custom HTTP client
 func WithHTTPClient(httpClient *http.Client) ClientOption {
 	return func(c *Client) {
@@ -99,10 +114,6 @@ func WithHTTPClient(httpClient *http.Client) ClientOption {
 
 // NewClient creates a new CubePath API client
 func NewClient(apiToken, baseURL string, opts ...ClientOption) (*Client, error) {
-	if apiToken == "" {
-		return nil, fmt.Errorf("api token is required")
-	}
-
 	if baseURL == "" {
 		baseURL = "https://api.cubepath.com"
 	}
@@ -132,6 +143,10 @@ func NewClient(apiToken, baseURL string, opts ...ClientOption) (*Client, error) 
 	// Apply options
 	for _, opt := range opts {
 		opt(client)
+	}
+
+	if apiToken == "" && client.tokens == nil {
+		return nil, fmt.Errorf("api token is required")
 	}
 
 	// Initialize services
@@ -251,8 +266,15 @@ func (c *Client) newRequest(ctx context.Context, method, path string, body inter
 		return nil, err
 	}
 
+	token := c.apiToken
+	if c.tokens != nil {
+		if token, err = c.tokens.Token(ctx); err != nil {
+			return nil, fmt.Errorf("failed to get the API token: %w", err)
+		}
+	}
+
 	// Set headers
-	req.Header.Set("Authorization", "Bearer "+c.apiToken)
+	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", c.userAgent)
