@@ -192,6 +192,11 @@ type PricingResponse struct {
 	VPS VPSPricing `json:"vps"`
 }
 
+// VPSPlansResponse represents the response from GET /vps/plans
+type VPSPlansResponse struct {
+	Locations []LocationPricing `json:"locations"`
+}
+
 // VPSPricing represents VPS pricing information
 type VPSPricing struct {
 	Locations []LocationPricing `json:"locations"`

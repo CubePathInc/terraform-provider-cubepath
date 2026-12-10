@@ -143,7 +143,7 @@ func (d *vpsPlansDataSource) Read(ctx context.Context, req datasource.ReadReques
 		return
 	}
 
-	pricing, err := d.client.Pricing.Get(ctx)
+	catalog, err := d.client.Pricing.Plans(ctx)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Error reading VPS plans",
@@ -152,26 +152,24 @@ func (d *vpsPlansDataSource) Read(ctx context.Context, req datasource.ReadReques
 		return
 	}
 
-	// Extract plans
 	config.ID = types.StringValue("vps_plans")
-	config.Plans = make([]vpsPlanModel, 0)
+	config.Plans = vpsPlanModels(catalog.Locations, config.Location)
 
-	locationFilter := ""
-	if !config.Location.IsNull() {
-		locationFilter = config.Location.ValueString()
-	}
+	resp.Diagnostics.Append(resp.State.Set(ctx, &config)...)
+}
 
-	for _, location := range pricing.VPS.Locations {
-		// Apply location filter if specified
-		if locationFilter != "" && location.LocationName != locationFilter {
+// vpsPlanModels flattens the plans catalog, keeping only the given location when it is set.
+func vpsPlanModels(locations []client.LocationPricing, location types.String) []vpsPlanModel {
+	plans := make([]vpsPlanModel, 0)
+	for _, loc := range locations {
+		if !location.IsNull() && location.ValueString() != "" && loc.LocationName != location.ValueString() {
 			continue
 		}
-
-		for _, cluster := range location.Clusters {
+		for _, cluster := range loc.Clusters {
 			for _, plan := range cluster.Plans {
-				config.Plans = append(config.Plans, vpsPlanModel{
+				plans = append(plans, vpsPlanModel{
 					PlanName:     types.StringValue(plan.PlanName),
-					Location:     types.StringValue(location.LocationName),
+					Location:     types.StringValue(loc.LocationName),
 					Cluster:      types.StringValue(cluster.ClusterName),
 					CPU:          types.Int64Value(int64(plan.CPU)),
 					RAM:          types.Int64Value(int64(plan.RAM)),
@@ -183,6 +181,5 @@ func (d *vpsPlansDataSource) Read(ctx context.Context, req datasource.ReadReques
 			}
 		}
 	}
-
-	resp.Diagnostics.Append(resp.State.Set(ctx, &config)...)
+	return plans
 }
