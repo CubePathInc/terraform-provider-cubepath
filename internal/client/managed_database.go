@@ -131,7 +131,8 @@ type ScaleManagedDatabaseRequest struct {
 }
 
 // ManagedDatabaseEndpoint is one address a client connects to. Role is primary, read,
-// bootstrap (Kafka: the address that finds the brokers) or broker (Kafka: one server).
+// bootstrap (Kafka: the address that finds the brokers), broker (Kafka: one server) or
+// schema_registry (Kafka: the Schema Registry, same user and password as Kafka).
 type ManagedDatabaseEndpoint struct {
 	Name     string `json:"name"`
 	Role     string `json:"role"`
@@ -153,6 +154,17 @@ type ManagedDatabaseCredentials struct {
 	URI               string                    `json:"uri"`
 	Endpoints         []ManagedDatabaseEndpoint `json:"endpoints"`
 	ConnectionOptions map[string]string         `json:"connection_options"`
+}
+
+// SchemaRegistryURL is the https URL of the Schema Registry (Kafka), built from the endpoint
+// with role schema_registry; empty when the engine has none.
+func (c *ManagedDatabaseCredentials) SchemaRegistryURL() string {
+	for _, e := range c.Endpoints {
+		if e.Role == "schema_registry" {
+			return fmt.Sprintf("https://%s:%d", e.Host, e.Port)
+		}
+	}
+	return ""
 }
 
 // ManagedDatabaseConfigParam describes one tunable configuration parameter

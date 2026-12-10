@@ -18,7 +18,8 @@ func TestManagedDatabaseDecodesWhatTheNewEnginesReturn(t *testing.T) {
 				"protected":false,"allowed_cidrs":["203.0.113.0/24"],"read_host":null}`))
 		case "/managed-databases/md1/credentials":
 			_, _ = w.Write([]byte(`{"host":"k.example.net","read_host":null,"port":9092,"username":"admin","password":"x","uri":"k.example.net:9092",
-				"endpoints":[{"name":"bootstrap","role":"bootstrap","protocol":"kafka","host":"k.example.net","port":9092,"tls":true}],
+				"endpoints":[{"name":"bootstrap","role":"bootstrap","protocol":"kafka","host":"k.example.net","port":9092,"tls":true},
+				{"name":"schema-registry","role":"schema_registry","protocol":"https","host":"k.example.net","port":8081,"tls":true}],
 				"connection_options":{"security_protocol":"SASL_SSL","sasl_mechanism":"SCRAM-SHA-512"}}`))
 		default:
 			_, _ = w.Write([]byte(`[{"location_name":"eu-bcn-1","location_description":"","plans":[{"uuid":"p1","name":"k.small","engine":"kafka",
@@ -40,7 +41,7 @@ func TestManagedDatabaseDecodesWhatTheNewEnginesReturn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(creds.Endpoints) != 1 || creds.Endpoints[0].Role != "bootstrap" || !creds.Endpoints[0].TLS ||
+	if len(creds.Endpoints) != 2 || creds.SchemaRegistryURL() != "https://k.example.net:8081" || creds.Endpoints[0].Role != "bootstrap" || !creds.Endpoints[0].TLS ||
 		creds.ConnectionOptions["sasl_mechanism"] != "SCRAM-SHA-512" || creds.ReadHost != nil {
 		t.Errorf("got %+v", creds)
 	}

@@ -42,11 +42,16 @@ data "cubepath_managed_database_credentials" "events" {
   managed_database_id = cubepath_managed_database.events.id
 }
 
-# Bootstrap and broker addresses, plus security_protocol and sasl_mechanism
+# Bootstrap, broker and Schema Registry addresses, plus security_protocol and sasl_mechanism
 output "events_endpoints" {
   value = data.cubepath_managed_database_credentials.events.endpoints
 }
 
 output "events_connection_options" {
   value = data.cubepath_managed_database_credentials.events.connection_options
+}
+
+# https://host:8081, same username and password as the database
+output "events_schema_registry_url" {
+  value = data.cubepath_managed_database_credentials.events.schema_registry_url
 }

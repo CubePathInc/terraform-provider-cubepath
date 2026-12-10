@@ -16,7 +16,8 @@
 - `cubepath_managed_database_user`: `access_level` (read, write or admin) and `database_scope` for ClickHouse,
   changeable in place.
 - `cubepath_managed_database_credentials`: new `endpoints` (every address with role, protocol, port and TLS),
-  `connection_options` and `read_host`.
+  `connection_options` and `read_host`. For Kafka, the endpoints include the Schema Registry and the new
+  `schema_registry_url` attribute has its URL (same username and password, HTTP Basic).
 - `cubepath_managed_database_plans`: new `versions` and `limits` per plan.
 - The managed database example uses versions and replicas the API accepts, and has ClickHouse and Kafka examples.
 

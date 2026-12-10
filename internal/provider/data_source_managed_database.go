@@ -195,6 +195,7 @@ type managedDatabaseCredentialsModel struct {
 	ReadHost          types.String `tfsdk:"read_host"`
 	Endpoints         types.List   `tfsdk:"endpoints"`
 	ConnectionOptions types.Map    `tfsdk:"connection_options"`
+	SchemaRegistryURL types.String `tfsdk:"schema_registry_url"`
 }
 
 var managedDatabaseEndpointAttrTypes = map[string]attr.Type{
@@ -238,18 +239,23 @@ func (d *managedDatabaseCredentialsDataSource) Schema(_ context.Context, _ datas
 			},
 			"endpoints": schema.ListNestedAttribute{
 				Description: "Every address a client connects to. Role is primary, read, bootstrap (kafka: the " +
-					"address that finds the brokers) or broker (kafka: one server).",
+					"address that finds the brokers), broker (kafka: one server) or schema_registry (kafka: the Schema Registry).",
 				Computed: true,
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"name":     schema.StringAttribute{Description: "Name of the endpoint (for example native or https in clickhouse).", Computed: true},
-						"role":     schema.StringAttribute{Description: "primary, read, bootstrap or broker.", Computed: true},
+						"role":     schema.StringAttribute{Description: "primary, read, bootstrap, broker or schema_registry.", Computed: true},
 						"protocol": schema.StringAttribute{Description: "mysql, postgresql, redis, clickhouse-native, https or kafka.", Computed: true},
 						"host":     schema.StringAttribute{Description: "Host to connect to.", Computed: true},
 						"port":     schema.Int64Attribute{Description: "Port to connect to.", Computed: true},
 						"tls":      schema.BoolAttribute{Description: "Whether the connection is encrypted.", Computed: true},
 					},
 				},
+			},
+			"schema_registry_url": schema.StringAttribute{
+				Description: "URL of the Schema Registry (https://host:8081). Same username and password as the database, " +
+					"with HTTP Basic authentication. Null for engines without one: only kafka has it.",
+				Computed: true,
 			},
 			"connection_options": schema.MapAttribute{
 				Description: "Client settings that are not a host or a port. Kafka: security_protocol and sasl_mechanism.",
@@ -300,5 +306,7 @@ func (d *managedDatabaseCredentialsDataSource) Read(ctx context.Context, req dat
 		options[k] = types.StringValue(v)
 	}
 	state.ConnectionOptions = types.MapValueMust(types.StringType, options)
+	registry := creds.SchemaRegistryURL()
+	state.SchemaRegistryURL = stringOrNull(&registry)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }

@@ -22,12 +22,13 @@ Reads the admin connection credentials of an active managed database, with its e
 ### Read-Only
 
 - `connection_options` (Map of String) Client settings that are not a host or a port. Kafka: security_protocol and sasl_mechanism.
-- `endpoints` (Attributes List) Every address a client connects to. Role is primary, read, bootstrap (kafka: the address that finds the brokers) or broker (kafka: one server). (see [below for nested schema](#nestedatt--endpoints))
+- `endpoints` (Attributes List) Every address a client connects to. Role is primary, read, bootstrap (kafka: the address that finds the brokers), broker (kafka: one server) or schema_registry (kafka: the Schema Registry). (see [below for nested schema](#nestedatt--endpoints))
 - `host` (String) Host to connect to.
 - `id` (String) The managed database UUID.
 - `password` (String, Sensitive) Admin password.
 - `port` (Number) Port to connect to.
 - `read_host` (String) Host for reads, the healthy replicas (same port and credentials as host). Null for engines without one, such as clickhouse and kafka.
+- `schema_registry_url` (String) URL of the Schema Registry (https://host:8081). Same username and password as the database, with HTTP Basic authentication. Null for engines without one: only kafka has it.
 - `uri` (String, Sensitive) Connection URI with the credentials (mysql://, postgresql://, redis:// or clickhouse://). For kafka it is the bootstrap host:port, with no credentials.
 - `username` (String) Admin username.
 
@@ -40,5 +41,5 @@ Read-Only:
 - `name` (String) Name of the endpoint (for example native or https in clickhouse).
 - `port` (Number) Port to connect to.
 - `protocol` (String) mysql, postgresql, redis, clickhouse-native, https or kafka.
-- `role` (String) primary, read, bootstrap or broker.
+- `role` (String) primary, read, bootstrap, broker or schema_registry.
 - `tls` (Boolean) Whether the connection is encrypted.
