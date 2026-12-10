@@ -3,12 +3,12 @@
 page_title: "cubepath_managed_database_user Resource - cubepath"
 subcategory: ""
 description: |-
-  Manages a user inside a managed database. The platform grants its standard privileges; they cannot be customized. The password can never be read back from the API: it is kept in the Terraform state only. Import with managed_database_id/user_id (the password imports empty).
+  Manages a user inside a managed database. The platform grants its standard privileges; in ClickHouse you choose the access level and the databases the user reaches. In Apache Kafka a new user can do nothing until it has cubepath_managed_database_acl rules. The password can never be read back from the API: it is kept in the Terraform state only. Import with managed_database_id/user_id (the password imports empty).
 ---
 
 # cubepath_managed_database_user (Resource)
 
-Manages a user inside a managed database. The platform grants its standard privileges; they cannot be customized. The password can never be read back from the API: it is kept in the Terraform state only. Import with managed_database_id/user_id (the password imports empty).
+Manages a user inside a managed database. The platform grants its standard privileges; in ClickHouse you choose the access level and the databases the user reaches. In Apache Kafka a new user can do nothing until it has cubepath_managed_database_acl rules. The password can never be read back from the API: it is kept in the Terraform state only. Import with managed_database_id/user_id (the password imports empty).
 
 
 
@@ -22,6 +22,8 @@ Manages a user inside a managed database. The platform grants its standard privi
 
 ### Optional
 
+- `access_level` (String) ClickHouse only: what the user can do, read, write or admin. Defaults to write. Can be changed in place. Other engines have no access levels and refuse a value.
+- `database_scope` (Set of String) ClickHouse only: names of the databases (cubepath_managed_database_database) the user can reach. If omitted, the user reaches every database. Can be changed in place; removing it gives the user every database again.
 - `password` (String, Sensitive) Password, 12 to 64 characters. Omit it to let the platform generate one. Changing it recreates the user.
 
 ### Read-Only

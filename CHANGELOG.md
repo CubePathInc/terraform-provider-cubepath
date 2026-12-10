@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- New `cubepath_managed_database_topic` and `cubepath_managed_database_acl` resources for Apache Kafka. A topic takes
+  `partitions` (they can grow, never shrink), `retention_ms`, `retention_bytes`, `cleanup_policy` and
+  `max_message_bytes`; a user can do nothing until it has an ACL rule.
+- `cubepath_managed_database`: the engines `clickhouse` and `kafka`; new `allowed_cidrs` attribute to limit the
+  networks that can connect (omit it to accept any address); versions are series such as `8.4` or `17` (see the
+  `versions` of the plans data source) and `replicas` is 1 (default) or 3.
+- `cubepath_managed_database`: the backup policy works again. The provider sent `backup_schedule_cron` and
+  `backup_enabled`, which the API refuses because backups are always on. Use `backup_hour_utc` (0 to 23) and
+  `backup_retention_days` (1 to 30). `backup_enabled` is now read only and `backup_schedule_cron` is gone.
+- `cubepath_managed_database_user`: `access_level` (read, write or admin) and `database_scope` for ClickHouse,
+  changeable in place.
+- `cubepath_managed_database_credentials`: new `endpoints` (every address with role, protocol, port and TLS),
+  `connection_options` and `read_host`.
+- `cubepath_managed_database_plans`: new `versions` and `limits` per plan.
+- The managed database example uses versions and replicas the API accepts, and has ClickHouse and Kafka examples.
+
 ## 0.16.0 (2026-12-09)
 
 - `cubepath_dns_zone` and the `cubepath_dns_zones` data source: new read only `verification_txt_name` and

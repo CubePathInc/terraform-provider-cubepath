@@ -187,7 +187,7 @@ func (r *managedDatabaseResource) Schema(ctx context.Context, _ resource.SchemaR
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"endpoint_port": schema.Int64Attribute{
-				Description:   "Port to connect to (3306 mysql, 5432 postgresql, 6379 valkey).",
+				Description:   "Port to connect to (3306 mysql, 5432 postgresql, 6379 valkey, 9440 clickhouse, 9092 kafka).",
 				Computed:      true,
 				PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
 			},

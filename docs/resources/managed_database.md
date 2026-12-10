@@ -3,12 +3,12 @@
 page_title: "cubepath_managed_database Resource - cubepath"
 subcategory: ""
 description: |-
-  Manages a CubePath Managed Database: a highly available MySQL, PostgreSQL or Valkey cluster with one node per replica. The plan sets the location and the per-node size; see the cubepath_managed_database_plans data source. Connection credentials are read with the cubepath_managed_database_credentials data source. Destroying it deletes all its data. Import with the database UUID; config is not readable from the API and imports empty.
+  Manages a CubePath Managed Database: MySQL, PostgreSQL, Valkey, ClickHouse or Apache Kafka, on one dedicated server per node (1, or 3 for high availability where the engine offers it). The plan sets the location and the per-node size; see the cubepath_managed_database_plans data source. Connection credentials are read with the cubepath_managed_database_credentials data source. Destroying it deletes all its data. Import with the database UUID; config is not readable from the API and imports empty.
 ---
 
 # cubepath_managed_database (Resource)
 
-Manages a CubePath Managed Database: a highly available MySQL, PostgreSQL or Valkey cluster with one node per replica. The plan sets the location and the per-node size; see the cubepath_managed_database_plans data source. Connection credentials are read with the cubepath_managed_database_credentials data source. Destroying it deletes all its data. Import with the database UUID; config is not readable from the API and imports empty.
+Manages a CubePath Managed Database: MySQL, PostgreSQL, Valkey, ClickHouse or Apache Kafka, on one dedicated server per node (1, or 3 for high availability where the engine offers it). The plan sets the location and the per-node size; see the cubepath_managed_database_plans data source. Connection credentials are read with the cubepath_managed_database_credentials data source. Destroying it deletes all its data. Import with the database UUID; config is not readable from the API and imports empty.
 
 
 
@@ -17,29 +17,30 @@ Manages a CubePath Managed Database: a highly available MySQL, PostgreSQL or Val
 
 ### Required
 
-- `engine` (String) Database engine: mysql, postgresql or valkey. Changing it forces a new database.
+- `engine` (String) Database engine: mysql, postgresql, valkey, clickhouse or kafka. Changing it forces a new database.
 - `name` (String) Name, unique in the organization: 2 to 60 lowercase letters, numbers and hyphens, starting and ending with a letter or number. Can be changed in place.
 - `plan_uuid` (String) UUID of the plan (per-node size and location). Changing it to another plan of the same engine and location resizes the database in place.
 - `project_id` (Number) Project ID. Changing it forces a new database.
-- `version` (String) Engine version. Versions are pinned (mysql 8.0.39, postgresql 17.5.0, valkey 7.2.11 at the time of writing). Changing it forces a new database.
+- `version` (String) Engine version, as a series (for example 8.4 for mysql or 17 for postgresql). The versions a plan accepts are in the versions attribute of the cubepath_managed_database_plans data source. Changing it forces a new database.
 
 ### Optional
 
-- `backup_enabled` (Boolean) Whether the backup policy is enabled. Setting backup_schedule_cron enables it.
-- `backup_retention_days` (Number) Days to keep each backup, 1 to 365. Defaults to 7.
-- `backup_schedule_cron` (String) Backup schedule as a 5-field cron expression (minute hour day month weekday), in UTC. The API cannot clear a schedule once set; disable backups with backup_enabled = false instead.
+- `allowed_cidrs` (Set of String) Networks that can connect, as IPv4 or IPv6 CIDRs (at most 32; private, loopback, link-local and carrier-grade NAT ranges are refused). A single address is a /32 or /128. If omitted, the database accepts connections from any address. Can be changed in place; removing it opens the database again.
+- `backup_hour_utc` (Number) Hour of the day (UTC, 0 to 23) the daily full backup starts. If omitted, the platform chooses one.
+- `backup_retention_days` (Number) Days to keep each backup: 1 to 30 (1 to 25 for clickhouse and kafka). Defaults to 7.
 - `config` (Map of String) Engine parameters to tune, as strings (for example max_connections = "500"). Only the parameters the platform allows can be set; some need a rolling restart. Removing a parameter sets it back to the engine default. The API does not report the effective values, so changes made outside Terraform are not detected.
 - `label` (String) Free-form label. Can be changed in place.
 - `protected` (Boolean) Deletion protection. A protected database cannot be destroyed until this is set to false.
-- `replicas` (Number) Number of nodes (one dedicated server each). At least 3 for mysql and 2 for postgresql and valkey, at most the plan's max_replicas. Defaults to 3. Can be changed in place.
+- `replicas` (Number) Number of nodes (one dedicated server each): 1, or 3 for high availability, at most the plan's max_replicas. ClickHouse and Apache Kafka run on 1 for now. Defaults to 1. Can be changed in place.
 - `timeouts` (Block, Optional) (see [below for nested schema](#nestedblock--timeouts))
-- `topology` (String) Cluster topology. Defaults to mgr for mysql and replication for postgresql and valkey. Changing it forces a new database.
+- `topology` (String) Cluster topology. Defaults per engine: mgr for mysql, replication for postgresql and valkey, replicated for clickhouse and kraft for kafka. Changing it forces a new database.
 
 ### Read-Only
 
+- `backup_enabled` (Boolean) Whether backups are on. They always are: the platform backs up every database daily.
 - `billing_type` (String) Billing type, inherited from the project.
 - `endpoint_host` (String) Public address to connect to.
-- `endpoint_port` (Number) Port to connect to (3306 mysql, 5432 postgresql, 6379 valkey).
+- `endpoint_port` (Number) Port to connect to (3306 mysql, 5432 postgresql, 6379 valkey, 9440 clickhouse, 9092 kafka).
 - `id` (String) The UUID of the managed database.
 - `location_name` (String) Location of the database, set by the plan.
 - `plan_name` (String) Name of the plan.

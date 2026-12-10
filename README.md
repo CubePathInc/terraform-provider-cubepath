@@ -108,9 +108,11 @@ resource "cubepath_vps" "web" {
 - `cubepath_object_storage_replication_grant` - Authorize another organization to replicate into one of your buckets
 - `cubepath_object_storage_event_destination` - Manage destinations of Object Storage event notifications (signed webhooks, Slack or Discord channels)
 - `cubepath_object_storage_event_rule` - Send a bucket's object events (created, removed, tagged) to an event destination
-- `cubepath_managed_database` - Manage Managed Databases (MySQL, PostgreSQL, Valkey): plan, replicas, backups, configuration
+- `cubepath_managed_database` - Manage Managed Databases (MySQL, PostgreSQL, Valkey, ClickHouse, Apache Kafka): plan, replicas, backups, allowed networks, configuration
 - `cubepath_managed_database_database` - Manage databases inside a Managed Database
-- `cubepath_managed_database_user` - Manage users of a Managed Database
+- `cubepath_managed_database_user` - Manage users of a Managed Database (in ClickHouse, with access level and databases)
+- `cubepath_managed_database_topic` - Manage topics of an Apache Kafka Managed Database
+- `cubepath_managed_database_acl` - Manage access rules of the users of an Apache Kafka Managed Database
 - `cubepath_alert_channel` - Manage Cloud Alerts notification channels (email, Slack, Discord)
 - `cubepath_alert_rule` - Manage Cloud Alerts rules on VPS, baremetal servers, availability groups, Object Storage buckets and the organization's Object Storage usage
 - `cubepath_ddos_protection_profile` - Manage the DDoS protection profile of an IP with Premium protection
@@ -139,7 +141,7 @@ resource "cubepath_vps" "web" {
 - `cubepath_object_storage_bucket` - Look up an Object Storage bucket by name or UUID
 - `cubepath_object_storage_usage` - Object Storage usage and cost of a month
 - `cubepath_object_storage_replications` - List the Object Storage replications from and into your buckets
-- `cubepath_managed_database_plans` - List Managed Database plans per location
+- `cubepath_managed_database_plans` - List Managed Database plans per location, with their engine versions and limits
 - `cubepath_managed_database_credentials` - Admin connection credentials of a Managed Database
 - `cubepath_ddos_protected_ips` - List IPs with Premium DDoS protection
 - `cubepath_ddos_countries` - Countries available for DDoS geo-blocking

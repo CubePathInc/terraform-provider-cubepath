@@ -3,12 +3,12 @@
 page_title: "cubepath_managed_database_credentials Data Source - cubepath"
 subcategory: ""
 description: |-
-  Reads the admin connection credentials of an active managed database. Needs an API token with managed_database:write; every read is recorded in the activity log and the API allows 10 reads every 5 minutes.
+  Reads the admin connection credentials of an active managed database, with its endpoints and connection options. Needs an API token with managed_database:write; every read is recorded in the activity log and the API allows 10 reads every 5 minutes.
 ---
 
 # cubepath_managed_database_credentials (Data Source)
 
-Reads the admin connection credentials of an active managed database. Needs an API token with managed_database:write; every read is recorded in the activity log and the API allows 10 reads every 5 minutes.
+Reads the admin connection credentials of an active managed database, with its endpoints and connection options. Needs an API token with managed_database:write; every read is recorded in the activity log and the API allows 10 reads every 5 minutes.
 
 
 
@@ -21,9 +21,24 @@ Reads the admin connection credentials of an active managed database. Needs an A
 
 ### Read-Only
 
+- `connection_options` (Map of String) Client settings that are not a host or a port. Kafka: security_protocol and sasl_mechanism.
+- `endpoints` (Attributes List) Every address a client connects to. Role is primary, read, bootstrap (kafka: the address that finds the brokers) or broker (kafka: one server). (see [below for nested schema](#nestedatt--endpoints))
 - `host` (String) Host to connect to.
 - `id` (String) The managed database UUID.
 - `password` (String, Sensitive) Admin password.
 - `port` (Number) Port to connect to.
-- `uri` (String, Sensitive) Connection URI (mysql://, postgresql:// or redis://) with the credentials.
+- `read_host` (String) Host for reads, the healthy replicas (same port and credentials as host). Null for engines without one, such as clickhouse and kafka.
+- `uri` (String, Sensitive) Connection URI with the credentials (mysql://, postgresql://, redis:// or clickhouse://). For kafka it is the bootstrap host:port, with no credentials.
 - `username` (String) Admin username.
+
+<a id="nestedatt--endpoints"></a>
+### Nested Schema for `endpoints`
+
+Read-Only:
+
+- `host` (String) Host to connect to.
+- `name` (String) Name of the endpoint (for example native or https in clickhouse).
+- `port` (Number) Port to connect to.
+- `protocol` (String) mysql, postgresql, redis, clickhouse-native, https or kafka.
+- `role` (String) primary, read, bootstrap or broker.
+- `tls` (Boolean) Whether the connection is encrypted.
