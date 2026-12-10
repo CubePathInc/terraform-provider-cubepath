@@ -47,6 +47,7 @@ type Client struct {
 	NATGateway         *NATGatewayService
 	NetworkRoutes      *NetworkRouteService
 	ObjectStorage      *ObjectStorageService
+	Spot               *SpotService
 	ManagedDatabases   *ManagedDatabaseService
 	Alerts             *AlertsService
 	DDoS               *DDoSService
@@ -151,6 +152,7 @@ func NewClient(apiToken, baseURL string, opts ...ClientOption) (*Client, error) 
 	client.NATGateway = NewNATGatewayService(client)
 	client.NetworkRoutes = NewNetworkRouteService(client)
 	client.ObjectStorage = NewObjectStorageService(client)
+	client.Spot = NewSpotService(client)
 	client.ManagedDatabases = NewManagedDatabaseService(client)
 	client.Alerts = NewAlertsService(client)
 	client.DDoS = NewDDoSService(client)
