@@ -30,6 +30,14 @@ resource "cubepath_ddos_protection_profile" "game" {
   udp_threshold_pps     = 50000
   tcp_syn_threshold_pps = 200
 
+  # Limit the packets per second of each source IP, only while this IP is under a UDP
+  # attack (above udp_threshold_pps). Level 2 is strict and needs always_on_mitigation or a
+  # Premium Always-On plan (see the read only udp_validation_level_2_allowed).
+  udp_validation_level = 1
+  # Per source limit: 100 to 65534, not above udp_threshold_pps. Leave it out (or 0) for the
+  # default, a quarter of udp_threshold_pps with a minimum of 100.
+  udp_src_pps = 2000
+
   # Block two countries and only allow the office on the prefix list filter
   country_mode     = 1
   countries        = ["KP", "IR"]
