@@ -51,6 +51,7 @@ type vpsPlanModel struct {
 	Storage      types.Int64   `tfsdk:"storage"`
 	Bandwidth    types.Int64   `tfsdk:"bandwidth"`
 	PricePerHour types.Float64 `tfsdk:"price_per_hour"`
+	Spot         types.Bool    `tfsdk:"spot"`
 }
 
 func (d *vpsPlansDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -105,6 +106,11 @@ func (d *vpsPlansDataSource) Schema(_ context.Context, _ datasource.SchemaReques
 						"price_per_hour": schema.Float64Attribute{
 							Description: "Price per hour in USD.",
 							Computed:    true,
+						},
+						"spot": schema.BoolAttribute{
+							Description: "True for a spot plan: it is cheaper, and CubePath can interrupt the server " +
+								"(it is deleted after a notice).",
+							Computed: true,
 						},
 					},
 				},
@@ -172,6 +178,7 @@ func (d *vpsPlansDataSource) Read(ctx context.Context, req datasource.ReadReques
 					Storage:      types.Int64Value(int64(plan.Storage)),
 					Bandwidth:    types.Int64Value(int64(plan.Bandwidth)),
 					PricePerHour: parsePriceToFloat64(plan.PricePerHour),
+					Spot:         types.BoolValue(plan.Spot),
 				})
 			}
 		}

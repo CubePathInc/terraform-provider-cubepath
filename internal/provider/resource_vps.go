@@ -68,6 +68,7 @@ type vpsResourceModel struct {
 	RAM                   types.Int64    `tfsdk:"ram"`
 	Storage               types.Int64    `tfsdk:"storage"`
 	Bandwidth             types.Int64    `tfsdk:"bandwidth"`
+	Spot                  types.Object   `tfsdk:"spot"`
 	CreatedAt             types.String   `tfsdk:"created_at"`
 	Timeouts              timeouts.Value `tfsdk:"timeouts"`
 }
@@ -303,6 +304,7 @@ func (r *vpsResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp
 				Description: "Bandwidth in GB.",
 				Computed:    true,
 			},
+			"spot": vpsSpotAttribute(),
 			"created_at": schema.StringAttribute{
 				Description: "The timestamp when the VPS was created.",
 				Computed:    true,
@@ -870,6 +872,7 @@ func (r *vpsResource) updateStateFromVPS(ctx context.Context, state *vpsResource
 	}
 
 	state.Protected = types.BoolValue(vps.Protected)
+	state.Spot = spotObject(vps.Spot)
 
 	// iso_id: "" means nothing mounted. Attaching is asynchronous, so after an apply the
 	// planned value is kept.
