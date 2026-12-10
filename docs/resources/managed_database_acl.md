@@ -18,7 +18,7 @@ Manages an access rule of a user of an Apache Kafka managed database: what the u
 ### Required
 
 - `managed_database_id` (String) UUID of the managed database (engine kafka). Changing it forces a new rule.
-- `role` (String) producer writes, consumer reads (and uses its consumer groups), producer_consumer does both and admin also creates, changes and deletes the topics it matches. Changing it forces a new rule.
+- `role` (String) producer writes, consumer reads (and uses its consumer groups), producer_consumer does both and admin both plus reading the configuration of the topics it matches and deleting their consumer groups. admin does not create, change or delete topics (cubepath_managed_database_topic does). With a prefixed pattern every role but consumer can also create topics under the prefix with its own Kafka client. Changing it forces a new rule.
 - `topic_pattern` (String) The topic name or its start: 1 to 249 letters, digits, dots, underscores and hyphens. A single * with literal means every topic. Changing it forces a new rule.
 - `topic_pattern_type` (String) literal (the topic_pattern is a topic name) or prefixed (it is the start of the names). Changing it forces a new rule.
 - `user_id` (String) UUID of the user (cubepath_managed_database_user) the rule is for. Changing it forces a new rule.

@@ -338,3 +338,15 @@ func TestManagedDatabaseValidators(t *testing.T) {
 		}
 	}
 }
+
+func TestACLRoleDescriptionSaysWhatAdminDoes(t *testing.T) {
+	desc := schemaOf(t, NewManagedDatabaseACLResource()).Schema.Attributes["role"].GetDescription()
+	if strings.Contains(desc, "also creates") {
+		t.Fatalf("the admin role does not create topics: %s", desc)
+	}
+	for _, want := range []string{"does not create, change or delete topics", "prefixed"} {
+		if !strings.Contains(desc, want) {
+			t.Fatalf("role description lacks %q: %s", want, desc)
+		}
+	}
+}

@@ -3,12 +3,12 @@
 page_title: "cubepath_managed_database_topic Resource - cubepath"
 subcategory: ""
 description: |-
-  Manages a topic of an Apache Kafka managed database. Destroying it deletes its messages. Topics created with your own Kafka client are adopted by the platform and can be imported with managed_database_id/topic_id.
+  Manages a topic of an Apache Kafka managed database. Destroying it deletes its messages. Topics created with your own Kafka client are adopted by the platform and can be imported with managed_database_id/topic_id. A database holds at most 6000 topics.
 ---
 
 # cubepath_managed_database_topic (Resource)
 
-Manages a topic of an Apache Kafka managed database. Destroying it deletes its messages. Topics created with your own Kafka client are adopted by the platform and can be imported with managed_database_id/topic_id.
+Manages a topic of an Apache Kafka managed database. Destroying it deletes its messages. Topics created with your own Kafka client are adopted by the platform and can be imported with managed_database_id/topic_id. A database holds at most 6000 topics.
 
 
 

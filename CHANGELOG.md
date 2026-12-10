@@ -11,6 +11,8 @@
 - `cubepath_managed_database`: the backup policy works again. The provider sent `backup_schedule_cron` and
   `backup_enabled`, which the API refuses because backups are always on. Use `backup_hour_utc` (0 to 23) and
   `backup_retention_days` (1 to 30). `backup_enabled` is now read only and `backup_schedule_cron` is gone.
+- `cubepath_managed_database_acl`: the `admin` role does not create, change or delete topics; the topic resource does.
+  A database holds at most 6000 topics.
 - `cubepath_managed_database_user`: `access_level` (read, write or admin) and `database_scope` for ClickHouse,
   changeable in place.
 - `cubepath_managed_database_credentials`: new `endpoints` (every address with role, protocol, port and TLS),

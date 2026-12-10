@@ -60,7 +60,7 @@ func (r *managedDatabaseTopicResource) Schema(_ context.Context, _ resource.Sche
 	resp.Schema = schema.Schema{
 		Description: "Manages a topic of an Apache Kafka managed database. Destroying it deletes its messages. " +
 			"Topics created with your own Kafka client are adopted by the platform and can be imported with " +
-			"managed_database_id/topic_id.",
+			"managed_database_id/topic_id. A database holds at most 6000 topics.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:   "The UUID of the topic.",
@@ -409,7 +409,10 @@ func (r *managedDatabaseACLResource) Schema(_ context.Context, _ resource.Schema
 			},
 			"role": schema.StringAttribute{
 				Description: "producer writes, consumer reads (and uses its consumer groups), producer_consumer does " +
-					"both and admin also creates, changes and deletes the topics it matches. Changing it forces a new rule.",
+					"both and admin both plus reading the configuration of the topics it matches and deleting their consumer " +
+					"groups. admin does not create, change or delete topics (cubepath_managed_database_topic does). With a " +
+					"prefixed pattern every role but consumer can also create topics under the prefix with its own Kafka " +
+					"client. Changing it forces a new rule.",
 				Required:      true,
 				Validators:    []validator.String{StringOneOf("producer", "consumer", "producer_consumer", "admin")},
 				PlanModifiers: replace,
