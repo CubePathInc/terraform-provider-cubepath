@@ -9,11 +9,26 @@ Official Terraform provider for managing infrastructure on CubePath Cloud.
 
 ## Quick Start
 
-### 1. Set up your API token
+### 1. Set up your credentials
+
+Either export an API token:
 
 ```bash
 export CUBE_API_TOKEN="your-api-token-here"
 ```
+
+or reuse a [cubecli](https://github.com/CubePathInc/cubecli) profile, like the
+AWS provider does with `~/.aws` profiles:
+
+```bash
+cubecli login work          # browser login or --token
+export CUBE_PROFILE=work    # or set `profile = "work"` in the provider block
+```
+
+The provider looks for credentials in this order: `api_token`, `profile`,
+`CUBE_API_TOKEN`, `CUBE_PROFILE`, then the active cubecli profile. Browser
+login profiles are refreshed through `cubecli auth token`, so cubecli must be
+installed.
 
 ### 2. Install the provider
 
@@ -206,9 +221,9 @@ terraform apply
 
 ## Troubleshooting
 
-### Error: "Missing API Token"
+### Error: "Missing CubePath Credentials"
 
-Make sure you've set the API token:
+Log in with `cubecli login` and select the profile, or set the API token:
 
 ```bash
 export CUBE_API_TOKEN="your-token"
