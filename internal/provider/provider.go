@@ -228,6 +228,8 @@ func (p *cubePathProvider) Resources(_ context.Context) []func() resource.Resour
 		NewManagedDatabaseResource,
 		NewManagedDatabaseDatabaseResource,
 		NewManagedDatabaseUserResource,
+		NewManagedDatabaseTopicResource,
+		NewManagedDatabaseACLResource,
 		NewAlertChannelResource,
 		NewAlertRuleResource,
 		NewDDoSProtectionProfileResource,
