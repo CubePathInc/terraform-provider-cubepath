@@ -225,6 +225,7 @@ func (p *cubePathProvider) Resources(_ context.Context) []func() resource.Resour
 		NewObjectStorageReplicationGrantResource,
 		NewObjectStorageEventDestinationResource,
 		NewObjectStorageEventRuleResource,
+		NewSpotEventRuleResource,
 		NewManagedDatabaseResource,
 		NewManagedDatabaseDatabaseResource,
 		NewManagedDatabaseUserResource,
