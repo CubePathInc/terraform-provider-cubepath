@@ -23,7 +23,7 @@ variable "webhook_url" {
 
 # Spot plans end in ".spot"; the spot attribute tells them apart.
 data "cubepath_vps_plans" "miami" {
-  location = "Miami"
+  location = "us-mia-1"
 }
 
 output "spot_plans" {
@@ -33,7 +33,7 @@ output "spot_plans" {
 resource "cubepath_vps" "worker" {
   name          = "worker-1"
   project_id    = var.project_id
-  location      = "Miami"
+  location      = "us-mia-1"
   plan_name     = "gp.small.spot"
   template_name = "debian-12"
   ssh_key_ids   = [var.ssh_key_id]
