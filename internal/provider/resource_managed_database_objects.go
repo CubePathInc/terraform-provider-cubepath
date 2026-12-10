@@ -101,8 +101,8 @@ func (r *managedDatabaseDatabaseResource) Metadata(_ context.Context, req resour
 
 func (r *managedDatabaseDatabaseResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages a database (schema) inside a MySQL or PostgreSQL managed database. Not available on " +
-			"Valkey, which uses numbered databases. Destroying it drops the database and its data. " +
+		Description: "Manages a database (schema) inside a MySQL, PostgreSQL or ClickHouse managed database. Not available on " +
+			"Valkey or Kafka. Destroying it drops the database and its data. " +
 			"Import with managed_database_id/database_id.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{

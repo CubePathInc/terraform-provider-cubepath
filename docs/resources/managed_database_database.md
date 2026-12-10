@@ -3,12 +3,12 @@
 page_title: "cubepath_managed_database_database Resource - cubepath"
 subcategory: ""
 description: |-
-  Manages a database (schema) inside a MySQL or PostgreSQL managed database. Not available on Valkey, which uses numbered databases. Destroying it drops the database and its data. Import with managed_database_id/database_id.
+  Manages a database (schema) inside a MySQL, PostgreSQL or ClickHouse managed database. Not available on Valkey or Kafka. Destroying it drops the database and its data. Import with managed_database_id/database_id.
 ---
 
 # cubepath_managed_database_database (Resource)
 
-Manages a database (schema) inside a MySQL or PostgreSQL managed database. Not available on Valkey, which uses numbered databases. Destroying it drops the database and its data. Import with managed_database_id/database_id.
+Manages a database (schema) inside a MySQL, PostgreSQL or ClickHouse managed database. Not available on Valkey or Kafka. Destroying it drops the database and its data. Import with managed_database_id/database_id.
 
 
 

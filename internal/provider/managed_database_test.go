@@ -350,3 +350,11 @@ func TestACLRoleDescriptionSaysWhatAdminDoes(t *testing.T) {
 		}
 	}
 }
+
+func TestDatabaseResourceDescriptionNamesTheEnginesWithDatabases(t *testing.T) {
+	desc := schemaOf(t, NewManagedDatabaseDatabaseResource()).Schema.Description
+	want := "MySQL, PostgreSQL or ClickHouse managed database. Not available on Valkey or Kafka"
+	if !strings.Contains(desc, want) {
+		t.Fatalf("description lacks %q: %s", want, desc)
+	}
+}
