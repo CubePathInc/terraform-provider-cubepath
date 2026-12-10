@@ -198,3 +198,47 @@ func (m keepStateWhenUnset) PlanModifyString(_ context.Context, req planmodifier
 	}
 	resp.PlanValue = req.StateValue
 }
+
+// keepStateInt64WhenUnset plans the prior state value when the attribute is not configured, so an
+// attribute the API fills in does not show a change on every plan. On create it leaves the plan
+// alone (unknown), the resource sets it after the apply.
+type keepStateInt64WhenUnset struct{}
+
+func (m keepStateInt64WhenUnset) Description(_ context.Context) string {
+	return "Keeps the current value when the attribute is not configured."
+}
+
+func (m keepStateInt64WhenUnset) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (m keepStateInt64WhenUnset) PlanModifyInt64(_ context.Context, req planmodifier.Int64Request, resp *planmodifier.Int64Response) {
+	if req.State.Raw.IsNull() || !req.ConfigValue.IsNull() {
+		return
+	}
+	resp.PlanValue = req.StateValue
+}
+
+// int64OrZeroOrBetween accepts 0 or values from min to max, both included.
+type int64OrZeroOrBetween struct {
+	min, max int64
+}
+
+func (v int64OrZeroOrBetween) Description(_ context.Context) string {
+	return fmt.Sprintf("value must be 0 or between %d and %d", v.min, v.max)
+}
+
+func (v int64OrZeroOrBetween) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v int64OrZeroOrBetween) ValidateInt64(ctx context.Context, req validator.Int64Request, resp *validator.Int64Response) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	got := req.ConfigValue.ValueInt64()
+	if got != 0 && (got < v.min || got > v.max) {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid value",
+			fmt.Sprintf("%d is not valid: %s.", got, v.Description(ctx)))
+	}
+}

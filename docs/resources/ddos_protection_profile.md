@@ -49,10 +49,12 @@ Manages the DDoS protection profile of an IP with Premium protection: filter lev
 - `tcp_threshold_pps` (Number) TCP rate limit, packets per second. 1 to 100000000, defaults to 1000.
 - `tcp_validation_level` (Number) TCP validation level. Mutually exclusive with tcp_validation_sym_level. 0 to 10, defaults to 1.
 - `tcp_validation_sym_level` (Number) Symmetric TCP validation level. Needs symmetric_routing. 0 to 10, defaults to 0.
+- `udp_src_pps` (Number) Manual per-source UDP limit used by udp_validation_level 1 and 2, in packets per second per source IP: 100 to 65534 and not above udp_threshold_pps. Leave it out (or set 0) for the default: udp_threshold_pps / 4, with a minimum of 100. When it is not configured it is not sent and the stored value stays as it is; set 0 to go back to the default.
 - `udp_threshold_mbps` (Number) UDP rate limit, Mbps. 1 to 100000, defaults to 100.
 - `udp_threshold_pps` (Number) UDP rate limit, packets per second. 1 to 100000000, defaults to 1000.
-- `udp_validation_level` (Number) UDP validation level. 0 to 10, defaults to 0.
+- `udp_validation_level` (Number) UDP validation level: 0 off; 1 limits the packets per second of each source IP, and only acts while the IP is under a UDP attack (above udp_threshold_pps); 2 is strict: it also learns the sources seen in normal time and, under attack, drops the first packets of sources it has not seen (accepted only with always_on_mitigation or a Premium Always-On plan; see udp_validation_level_2_allowed). Levels 1 and 2 need udp_threshold_pps above 0; 3 to 10 act as level 2. 0 to 10, defaults to 0.
 
 ### Read-Only
 
 - `id` (String) The IP address.
+- `udp_validation_level_2_allowed` (Boolean) Whether udp_validation_level 2 can be set on this IP now (it needs always-on mitigation or a Premium Always-On plan). Read only.

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- `cubepath_ddos_protection_profile`: new optional `udp_src_pps` (the per source UDP limit of
+  `udp_validation_level` 1 and 2: 100 to 65534, not above `udp_threshold_pps`, 0 or not set for the default, a
+  quarter of `udp_threshold_pps` with a minimum of 100) and the read only `udp_validation_level_2_allowed`.
+  When `udp_src_pps` is not set it is not sent and the stored value stays as it is; set 0 to go back to the default.
+  The `udp_validation_level` description now explains 0 (off), 1 (per source limit, only under a UDP attack) and
+  2 (strict, only with always-on mitigation).
+- `cubepath_ddos_protection_profile`: destroying a profile that had always-on mitigation also sets
+  `udp_validation_level` to 0 first, as level 2 is only accepted with always-on.
+
 ## 0.16.0 (2026-12-09)
 
 - `cubepath_dns_zone` and the `cubepath_dns_zones` data source: new read only `verification_txt_name` and
