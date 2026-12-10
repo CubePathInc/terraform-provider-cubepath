@@ -53,9 +53,30 @@ Manages a VPS instance on CubePath Cloud.
 - `main_ip` (String) The main public IPv4 address of the VPS.
 - `private_ip` (String) The private IP address if attached to a network.
 - `ram` (Number) RAM in MB.
+- `spot` (Attributes) Spot state of the VPS (read-only). Null unless plan_name is a spot plan. A spot VPS is cheaper and CubePath can interrupt it: it is deleted after a notice, and the next apply creates it again. (see [below for nested schema](#nestedatt--spot))
 - `status` (String) The current status of the VPS (read-only).
 - `storage` (Number) Storage in GB.
 - `vcpus` (Number) Number of vCPUs.
+
+<a id="nestedatt--spot"></a>
+### Nested Schema for `spot`
+
+Read-Only:
+
+- `interruption` (Attributes) The interruption notice. Null while there is none. (see [below for nested schema](#nestedatt--spot--interruption))
+- `interruption_risk` (String) normal, or elevated when the host is under pressure and an interruption is more likely.
+
+<a id="nestedatt--spot--interruption"></a>
+### Nested Schema for `spot.interruption`
+
+Read-Only:
+
+- `action` (String) What happens at action_at: delete.
+- `action_at` (String) When the VPS is deleted (RFC 3339, UTC).
+- `hard_stop_at` (String) Latest moment the VPS is stopped (RFC 3339, UTC).
+- `id` (String) ID of the interruption.
+- `notice_at` (String) When the notice was sent (RFC 3339, UTC).
+
 
 <a id="nestedblock--timeouts"></a>
 ### Nested Schema for `timeouts`

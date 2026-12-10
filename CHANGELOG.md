@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.18.0 (2026-12-13)
+
+- Spot instances. `cubepath_vps` has a new read only `spot` attribute, null unless the plan is a spot plan: its
+  `interruption` (`id`, `action`, `notice_at`, `action_at`, `hard_stop_at`) holds the notice while there is one, and
+  `interruption_risk` is `normal` or `elevated`. An interrupted spot VPS is deleted; the next `terraform plan` drops it
+  from the state and `terraform apply` creates it again.
+- `cubepath_vps_plans` data source: new `spot` attribute on each plan.
+- New `cubepath_spot_event_rule` resource: sends the spot events (`vps.spot.interruption_notice`,
+  `vps.spot.interrupted`, `vps.spot.interruption_risk`, `vps.spot.interruption_cancelled`) of the organization, or of
+  one project, to an event destination (`cubepath_object_storage_event_destination`). Import with the rule UUID.
+
 ## 0.17.0 (2026-12-11)
 
 - New `cubepath_managed_database_topic` and `cubepath_managed_database_acl` resources for Apache Kafka. A topic takes

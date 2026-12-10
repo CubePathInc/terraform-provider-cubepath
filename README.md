@@ -109,6 +109,7 @@ resource "cubepath_vps" "web" {
 - `cubepath_object_storage_event_destination` - Manage destinations of Object Storage event notifications (signed webhooks, Slack or Discord channels)
 - `cubepath_object_storage_event_rule` - Send a bucket's object events (created, removed, tagged) to an event destination
 - `cubepath_managed_database` - Manage Managed Databases (MySQL, PostgreSQL, Valkey, ClickHouse, Apache Kafka): plan, replicas, backups, allowed networks, configuration
+- `cubepath_spot_event_rule` - Send the spot instance events (interruption notice, interrupted, risk, cancelled) to an event destination
 - `cubepath_managed_database_database` - Manage databases inside a Managed Database
 - `cubepath_managed_database_user` - Manage users of a Managed Database (in ClickHouse, with access level and databases)
 - `cubepath_managed_database_topic` - Manage topics of an Apache Kafka Managed Database

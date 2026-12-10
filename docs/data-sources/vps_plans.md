@@ -36,4 +36,5 @@ Read-Only:
 - `plan_name` (String) The plan identifier (e.g., 'gp.pro').
 - `price_per_hour` (Number) Price per hour in USD.
 - `ram` (Number) RAM in MB.
+- `spot` (Boolean) True for a spot plan: it is cheaper, and CubePath can interrupt the server (it is deleted after a notice).
 - `storage` (Number) Storage in GB.
