@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
+	"time"
 )
 
 // ObjectStorageService handles Object Storage (S3 compatible) API calls
@@ -117,27 +118,147 @@ func (s *ObjectStorageService) DeleteKey(ctx context.Context, uuid string) error
 	return s.client.Delete(ctx, "/object-storage/keys/"+url.PathEscape(uuid))
 }
 
-// GetUsage retrieves the month usage and cost. An empty period means the current month.
+// usageQuery is the public GraphQL field that replaces GET /object-storage/usage. It is the query of the
+// shared fixture (testdata/restshape/object-storage-usage/graphql.query.graphql): a test keeps them equal.
+const usageQuery = `query ObjectStorageUsage($period: String, $projectId: ID, $tier: String, $tag: [String!]) {
+  objectStorageUsage(period: $period, projectId: $projectId, tier: $tier, tag: $tag) {
+    period since until metricsAvailable totalCost projectedCost availableMonths
+    tiers {
+      tier { uuid slug name media }
+      storageGibHours storageGibMonth egressBytes cdnBytes classARequests classBRequests classBCdnRequests
+      replicationEgressBytes cost projectedCost
+      freeTier {
+        storageGbMonth { included used }
+        egressGb { included used }
+        requests { included used }
+      }
+    }
+    buckets {
+      uuid name status projectId tierUuid storageGibHours storageGibMonth egressBytes cdnBytes classARequests
+      classBRequests classBCdnRequests replicationEgressBytes cost tags { key value }
+    }
+  }
+}
+`
+
+type gqlFreeTierItem struct {
+	Included float64  `json:"included"`
+	Used     *float64 `json:"used"`
+}
+
+type gqlUsageReport struct {
+	Period           string  `json:"period"`
+	Since            int64   `json:"since"`
+	Until            int64   `json:"until"`
+	MetricsAvailable bool    `json:"metricsAvailable"`
+	TotalCost        float64 `json:"totalCost"`
+	ProjectedCost    float64 `json:"projectedCost"`
+	Tiers            []struct {
+		Tier              ObjectStorageTierSummary `json:"tier"`
+		StorageGiBMonth   *float64                 `json:"storageGibMonth"`
+		EgressBytes       *int64                   `json:"egressBytes"`
+		CDNBytes          *int64                   `json:"cdnBytes"`
+		ClassARequests    *int64                   `json:"classARequests"`
+		ClassBRequests    *int64                   `json:"classBRequests"`
+		ClassBCDNRequests *int64                   `json:"classBCdnRequests"`
+		Cost              float64                  `json:"cost"`
+		ProjectedCost     float64                  `json:"projectedCost"`
+		FreeTier          struct {
+			StorageGBMonth gqlFreeTierItem `json:"storageGbMonth"`
+			EgressGB       gqlFreeTierItem `json:"egressGb"`
+			Requests       gqlFreeTierItem `json:"requests"`
+		} `json:"freeTier"`
+	} `json:"tiers"`
+	Buckets []struct {
+		UUID              string   `json:"uuid"`
+		Name              string   `json:"name"`
+		Status            string   `json:"status"`
+		ProjectID         *string  `json:"projectId"`
+		TierUUID          string   `json:"tierUuid"`
+		StorageGiBMonth   *float64 `json:"storageGibMonth"`
+		EgressBytes       *int64   `json:"egressBytes"`
+		CDNBytes          *int64   `json:"cdnBytes"`
+		ClassARequests    *int64   `json:"classARequests"`
+		ClassBRequests    *int64   `json:"classBRequests"`
+		ClassBCDNRequests *int64   `json:"classBCdnRequests"`
+		Cost              float64  `json:"cost"`
+	} `json:"buckets"`
+}
+
+// usageTimeLayout is how the REST route wrote since and until: UTC, no offset.
+const usageTimeLayout = "2006-01-02T15:04:05"
+
+// GetUsage retrieves the month usage and cost through the public GraphQL field objectStorageUsage. An empty
+// period means the current month. The result has the shape the REST route had.
 func (s *ObjectStorageService) GetUsage(ctx context.Context, period string, projectID *int, tier string) (*ObjectStorageUsage, error) {
-	q := url.Values{}
+	vars := map[string]interface{}{"period": nil, "projectId": nil, "tier": nil, "tag": nil}
 	if period != "" {
-		q.Set("period", period)
+		vars["period"] = period
 	}
 	if projectID != nil {
-		q.Set("project_id", strconv.Itoa(*projectID))
+		vars["projectId"] = strconv.Itoa(*projectID)
 	}
 	if tier != "" {
-		q.Set("tier", tier)
+		vars["tier"] = tier
 	}
-	path := "/object-storage/usage"
-	if len(q) > 0 {
-		path += "?" + q.Encode()
+	var data struct {
+		Usage *gqlUsageReport `json:"objectStorageUsage"`
 	}
-	var result ObjectStorageUsage
-	if err := s.client.Get(ctx, path, &result); err != nil {
+	if err := s.client.GraphQL(ctx, usageQuery, vars, &data); err != nil {
 		return nil, err
 	}
-	return &result, nil
+	if data.Usage == nil {
+		return nil, fmt.Errorf("the API answered no objectStorageUsage")
+	}
+	return usageFromGraphQL(data.Usage)
+}
+
+func usageFromGraphQL(g *gqlUsageReport) (*ObjectStorageUsage, error) {
+	out := &ObjectStorageUsage{
+		Period:           g.Period,
+		Since:            time.Unix(g.Since, 0).UTC().Format(usageTimeLayout),
+		Until:            time.Unix(g.Until, 0).UTC().Format(usageTimeLayout),
+		MetricsAvailable: g.MetricsAvailable,
+		TotalCost:        g.TotalCost,
+		ProjectedCost:    g.ProjectedCost,
+		Tiers:            make([]ObjectStorageUsageTier, 0, len(g.Tiers)),
+		Buckets:          make([]ObjectStorageUsageBucket, 0, len(g.Buckets)),
+	}
+	for _, t := range g.Tiers {
+		out.Tiers = append(out.Tiers, ObjectStorageUsageTier{
+			Tier:              t.Tier,
+			StorageGiBMonth:   t.StorageGiBMonth,
+			EgressBytes:       t.EgressBytes,
+			CDNBytes:          t.CDNBytes,
+			ClassARequests:    t.ClassARequests,
+			ClassBRequests:    t.ClassBRequests,
+			ClassBCDNRequests: t.ClassBCDNRequests,
+			Cost:              t.Cost,
+			ProjectedCost:     t.ProjectedCost,
+			FreeTier: map[string]ObjectStorageFreeTierUse{
+				"storage_gb_month": {Included: t.FreeTier.StorageGBMonth.Included, Used: t.FreeTier.StorageGBMonth.Used},
+				"egress_gb":        {Included: t.FreeTier.EgressGB.Included, Used: t.FreeTier.EgressGB.Used},
+				"requests":         {Included: t.FreeTier.Requests.Included, Used: t.FreeTier.Requests.Used},
+			},
+		})
+	}
+	for _, b := range g.Buckets {
+		var pid *int
+		if b.ProjectID != nil {
+			n, err := strconv.Atoi(*b.ProjectID)
+			if err != nil {
+				return nil, fmt.Errorf("bucket %s has the project id %q, which is not a number", b.UUID, *b.ProjectID)
+			}
+			pid = &n
+		}
+		out.Buckets = append(out.Buckets, ObjectStorageUsageBucket{
+			UUID: b.UUID, Name: b.Name, Status: b.Status, ProjectID: pid, TierUUID: b.TierUUID,
+			StorageGiBMonth: b.StorageGiBMonth, EgressBytes: b.EgressBytes, CDNBytes: b.CDNBytes,
+			ClassARequests: b.ClassARequests, ClassBRequests: b.ClassBRequests, ClassBCDNRequests: b.ClassBCDNRequests,
+			Cost: b.Cost,
+		})
+	}
+	return out, nil
 }
 
 func lifecyclePath(uuid string) string {

@@ -13,6 +13,9 @@ func TestRequestsSendProviderUserAgent(t *testing.T) {
 	var got []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got = append(got, r.Header.Get("User-Agent"))
+		if h := r.Header.Get(ClientHeader); h != r.Header.Get("User-Agent") {
+			t.Errorf("%s %q, want the User-Agent", ClientHeader, h)
+		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte("[]"))
 	}))

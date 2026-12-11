@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "note": "Synthetic data. REST shapes from cubepath-api origin/main; GraphQL from docs/contract/cdn-logs.",
+  "routes": [
+    {
+      "id": "object-storage-usage",
+      "rest": {
+        "method": "GET",
+        "path": "/object-storage/usage"
+      },
+      "consumers": [
+        "cubecli",
+        "go-sdk",
+        "node-sdk",
+        "php-sdk",
+        "python-sdk",
+        "terraform",
+        "ansible",
+        "skills",
+        "dashboard"
+      ],
+      "note": "Parity to the cent is the condition of D32: every figure here is the same number in both. since/until are 'YYYY-MM-DDTHH:MM:SS' (UTC, no offset) in REST and Unix seconds in GraphQL. Bucket tags are a JSON object in REST and a list of {key, value} in GraphQL. project_id (REST query) is projectId (ID); tag is repeated `key` or `key=value`. The terraform data source keeps its own schema and maps these fields.",
+      "graphql": {
+        "fields": [
+          "objectStorageUsage"
+        ]
+      }
+    }
+  ]
+}

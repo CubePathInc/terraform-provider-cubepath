@@ -78,6 +78,9 @@ func WithRetryWaitMax(d time.Duration) ClientOption {
 	}
 }
 
+// ClientHeader is the header that names the client for the API (value: terraform-provider-cubepath/<version>).
+const ClientHeader = "X-CubePath-Client"
+
 // userAgentProduct is the product name sent in the User-Agent header.
 const userAgentProduct = "terraform-provider-cubepath"
 
@@ -278,6 +281,8 @@ func (c *Client) newRequest(ctx context.Context, method, path string, body inter
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", c.userAgent)
+	// Tells the API which client sent the request, on REST and GraphQL alike: <name>/<version>.
+	req.Header.Set(ClientHeader, c.userAgent)
 	if extra, ok := ctx.Value(extraHeadersKey{}).(map[string]string); ok {
 		for k, v := range extra {
 			req.Header.Set(k, v)

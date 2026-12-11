@@ -190,9 +190,9 @@ func TestCreateKeyOmitsEmptyOptionalFields(t *testing.T) {
 	}
 }
 
-func TestGetUsageQuery(t *testing.T) {
+func TestGetUsageSendsTheGraphQLVariables(t *testing.T) {
 	c, reqs := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"period":"2026-09","metrics_available":false,"total_cost":1.5,"buckets":[{"uuid":"b1","name":"x","storage_gib_month":null,"cost":1.5}]}`))
+		_, _ = w.Write([]byte(`{"data":{"objectStorageUsage":{"period":"2026-09","since":1788220800,"until":1790812800,"metricsAvailable":false,"totalCost":1.5,"projectedCost":1.5,"tiers":[],"buckets":[{"uuid":"b1","name":"x","projectId":null,"storageGibMonth":null,"cost":1.5,"tags":[]}]}}}`))
 	})
 
 	pid := 12
@@ -200,11 +200,16 @@ func TestGetUsageQuery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if usage.Buckets[0].StorageGiBMonth != nil || usage.TotalCost != 1.5 {
+	if usage.Buckets[0].StorageGiBMonth != nil || usage.TotalCost != 1.5 || usage.Since != "2026-09-01T00:00:00" {
 		t.Fatalf("got %+v", usage)
 	}
-	if q := (*reqs)[0].Query; q != "period=2026-09&project_id=12" {
-		t.Fatalf("query %q", q)
+	req := (*reqs)[0]
+	if req.Method != http.MethodPost || req.Path != "/graphql" || req.Query != "" {
+		t.Fatalf("got %s %s?%s", req.Method, req.Path, req.Query)
+	}
+	vars, _ := req.Body["variables"].(map[string]interface{})
+	if vars["period"] != "2026-09" || vars["projectId"] != "12" || vars["tier"] != nil || vars["tag"] != nil {
+		t.Fatalf("variables %v", vars)
 	}
 }
 
