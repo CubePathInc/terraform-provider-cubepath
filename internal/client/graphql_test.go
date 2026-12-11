@@ -71,7 +71,7 @@ func TestGraphQLErrorsMapToAPIErrors(t *testing.T) {
 		status int
 	}{
 		{"NOT_FOUND", 404}, {"FORBIDDEN", 403}, {"UNAUTHENTICATED", 401}, {"RATE_LIMITED", 429},
-		{"METRICS_UNAVAILABLE", 503}, {"BAD_USER_INPUT", 400}, {"QUERY_TOO_COMPLEX", 400},
+		{"METRICS_UNAVAILABLE", 503}, {"INTERNAL_ERROR", 500}, {"BAD_USER_INPUT", 400}, {"QUERY_TOO_COMPLEX", 400},
 	}
 	for _, tc := range cases {
 		t.Run(tc.code, func(t *testing.T) {

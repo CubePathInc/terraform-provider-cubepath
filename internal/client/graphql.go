@@ -71,7 +71,7 @@ func graphQLStatus(code string) int {
 		return http.StatusTooManyRequests
 	case "METRICS_UNAVAILABLE":
 		return http.StatusServiceUnavailable
-	case "INTERNAL", "INTERNAL_SERVER_ERROR":
+	case "INTERNAL_ERROR", "INTERNAL", "INTERNAL_SERVER_ERROR":
 		return http.StatusInternalServerError
 	}
 	return http.StatusBadRequest // BAD_USER_INPUT, QUERY_TOO_COMPLEX, validation and anything unknown
