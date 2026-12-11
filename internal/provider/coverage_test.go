@@ -16,7 +16,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
@@ -306,29 +305,90 @@ func TestAlertRuleMappingObjectStorage(t *testing.T) {
 	}
 }
 
-func TestAlertRuleSchemaAcceptsObjectStorage(t *testing.T) {
+func TestAlertRuleSchemaLeavesTargetAndSignalToTheAPI(t *testing.T) {
 	ctx := context.Background()
 	var resp resource.SchemaResponse
 	(&alertRuleResource{}).Schema(ctx, resource.SchemaRequest{}, &resp)
-	cases := map[string][]string{
-		"target_type": {"object_storage_bucket", "organization"},
-		"metric_type": {"storage_size_gb", "storage_egress_gb_month", "storage_error_rate_5xx",
-			"storage_error_rate_403", "storage_cost_month"},
-	}
-	for attr, values := range cases {
+	for _, attr := range []string{"target_type", "metric_type", "operator"} {
 		a := resp.Schema.Attributes[attr].(schema.StringAttribute)
-		for _, v := range values {
-			vresp := &validator.StringResponse{}
-			for _, val := range a.Validators {
-				val.ValidateString(ctx, validator.StringRequest{ConfigValue: types.StringValue(v)}, vresp)
-			}
-			if vresp.Diagnostics.HasError() {
-				t.Errorf("%s rejects %q: %v", attr, v, vresp.Diagnostics)
-			}
+		if len(a.Validators) != 0 {
+			t.Errorf("%s has a closed list of values: the API validates it", attr)
 		}
 	}
-	if _, ok := resp.Schema.Attributes["target_name"]; !ok {
-		t.Error("target_name is missing")
+	for _, attr := range []string{"operator", "threshold"} {
+		a := resp.Schema.Attributes[attr]
+		if a.IsRequired() || !a.IsOptional() || !a.IsComputed() {
+			t.Errorf("%s must be optional and computed (a state rule has none to choose)", attr)
+		}
+	}
+	for _, attr := range []string{"target_name", "rule_kind"} {
+		if _, ok := resp.Schema.Attributes[attr]; !ok {
+			t.Errorf("%s is missing", attr)
+		}
+	}
+}
+
+func alertRulePlanOrState(t *testing.T, targetType, metric string) (tfsdk.Plan, tfsdk.State) {
+	t.Helper()
+	var resp resource.SchemaResponse
+	(&alertRuleResource{}).Schema(context.Background(), resource.SchemaRequest{}, &resp)
+	typ := resp.Schema.Type().TerraformType(context.Background()).(tftypes.Object)
+	vals := map[string]tftypes.Value{}
+	for name, at := range typ.AttributeTypes {
+		vals[name] = tftypes.NewValue(at, nil)
+	}
+	vals["target_type"] = tftypes.NewValue(tftypes.String, targetType)
+	vals["metric_type"] = tftypes.NewValue(tftypes.String, metric)
+	raw := tftypes.NewValue(typ, vals)
+	return tfsdk.Plan{Schema: resp.Schema, Raw: raw}, tfsdk.State{Schema: resp.Schema, Raw: raw}
+}
+
+func TestAlertRuleKeepsTheConditionWhileTheSignalIsTheSame(t *testing.T) {
+	ctx := context.Background()
+	plan, state := alertRulePlanOrState(t, "kubernetes_cluster", "node_memory_pressure")
+	if !signalUnchanged(ctx, plan, state, true, false) {
+		t.Error("an unconfigured operator keeps the value the API chose for the same signal")
+	}
+	if signalUnchanged(ctx, plan, state, false, false) {
+		t.Error("a configured operator is never replaced")
+	}
+	if signalUnchanged(ctx, plan, state, true, true) {
+		t.Error("nothing to keep on create")
+	}
+	other, _ := alertRulePlanOrState(t, "kubernetes_cluster", "pods_pending")
+	if signalUnchanged(ctx, other, state, true, false) {
+		t.Error("when the signal changes the API decides the condition again")
+	}
+}
+
+func TestAlertRuleMappingState(t *testing.T) {
+	ctx := context.Background()
+	var state alertRuleModel
+	var diags diag.Diagnostics
+	cluster := "prod"
+	mapAlertRule(ctx, &state, &client.AlertRule{
+		ID: "r4", ProjectID: 1, Name: "memory", TargetType: "kubernetes_cluster", TargetID: "c1", TargetName: &cluster,
+		MetricType: "node_memory_pressure", RuleKind: "state", Operator: "eq", Threshold: 1,
+		DurationSeconds: 180, CooldownSeconds: 3600, Status: "enabled",
+	}, &diags)
+	if state.RuleKind.ValueString() != "state" || state.Operator.ValueString() != "eq" || state.Threshold.ValueFloat64() != 1 ||
+		state.TargetName.ValueString() != "prod" {
+		t.Errorf("got %+v", state)
+	}
+}
+
+func TestCreateAlertRuleRequestOmitsTheConditionOfAStateRule(t *testing.T) {
+	body, err := json.Marshal(&client.CreateAlertRuleRequest{TargetType: "kubernetes_cluster", MetricType: "node_memory_pressure"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(body), "operator") || strings.Contains(string(body), "threshold") {
+		t.Errorf("a state rule must not send a condition: %s", body)
+	}
+	zero := 0.0
+	body, _ = json.Marshal(&client.CreateAlertRuleRequest{Operator: "lt", Threshold: &zero})
+	if !strings.Contains(string(body), `"threshold":0`) {
+		t.Errorf("a threshold of 0 must be sent: %s", body)
 	}
 }
 

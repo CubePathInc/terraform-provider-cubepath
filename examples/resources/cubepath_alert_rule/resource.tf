@@ -41,3 +41,13 @@ resource "cubepath_alert_rule" "bucket_size" {
   threshold   = 500
   channel_ids = [cubepath_alert_channel.email.id]
 }
+
+# A state signal has a fixed condition: no operator, no threshold
+resource "cubepath_alert_rule" "node_memory" {
+  project_id  = var.project_id
+  name        = "cluster node memory pressure"
+  target_type = "kubernetes_cluster"
+  target_id   = cubepath_kubernetes_cluster.main.id
+  metric_type = "node_memory_pressure"
+  channel_ids = [cubepath_alert_channel.email.id]
+}

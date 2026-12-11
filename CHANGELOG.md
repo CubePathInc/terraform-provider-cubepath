@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.19.0 (2026-12-13)
+
+- `cubepath_alert_rule`: `target_type` and `metric_type` no longer have a closed list in the provider. The API checks
+  them when the rule is applied, so new targets (Kubernetes clusters, load balancers, NAT gateways, CDN zones, managed
+  databases) and new signals work without updating the provider. The alert catalog of the API lists what can be watched.
+- `cubepath_alert_rule`: `operator` and `threshold` are optional. A threshold signal still needs both; a state signal
+  (for example `node_memory_pressure` of a Kubernetes cluster) has a fixed condition, so leave them out and the rule
+  reads back `eq` and `1`. Existing rules keep their state untouched.
+- `cubepath_alert_rule`: new read only `rule_kind` attribute (`threshold` or `state`), and `target_name` is filled for
+  managed databases, Kubernetes clusters, load balancers, NAT gateways and CDN zones as well as buckets.
+
 ## 0.18.0 (2026-12-13)
 
 - Spot instances. `cubepath_vps` has a new read only `spot` attribute, null unless the plan is a spot plan: its
