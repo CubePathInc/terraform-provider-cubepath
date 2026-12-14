@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.22.0 (2026-12-14)
 
 - `cubepath_object_storage_usage` reads from the public GraphQL API (`objectStorageUsage`, `POST /graphql`) instead
   of `GET /object-storage/usage`, which is being retired. The attributes are the same; the provider needs no new
