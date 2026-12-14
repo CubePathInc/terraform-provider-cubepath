@@ -3,8 +3,8 @@
 ## Unreleased
 
 - `cubepath_object_storage_usage` reads from the public GraphQL API (`objectStorageUsage`, `POST /graphql`) instead
-  of `GET /object-storage/usage`, which is being retired. The attributes and the values are the same; the provider
-  needs no new configuration (same API token and `base_url`). There is no fallback to the REST route: if GraphQL
+  of `GET /object-storage/usage`, which is being retired. The attributes are the same; the provider needs no new
+  configuration (same API token and `base_url`). There is no fallback to the REST route: if GraphQL
   fails, the data source fails with the API's message. Upgrade before the route is removed.
 - Every request to the API, REST and GraphQL, carries `X-CubePath-Client: terraform-provider-cubepath/<version>`
   next to the existing `User-Agent`.
