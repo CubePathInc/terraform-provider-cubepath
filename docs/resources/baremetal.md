@@ -25,6 +25,7 @@ Manages a Baremetal server on CubePath Cloud. Destroying this resource (terrafor
 
 ### Optional
 
+- `billing_period` (String) Months paid up front when the server is ordered, and the period it is renewed at: 'monthly' (1 month, the default), 'quarterly' (3), 'semiannually' (6) or 'yearly' (12). The price of each period is in the 'prices' of the cubepath_baremetal_models data source. It applies to the order and its renewals and cannot be changed from Terraform once the server exists: changing it fails the plan (it does not replace the server). It is read back from the API, so an imported server shows its real period. Servers are always paid by card from Terraform; bank transfer orders are not supported by this resource.
 - `disk_layout_name` (String) The disk layout configuration (e.g., 'single', 'raid1').
 - `label` (String) A label for the Baremetal server.
 - `monitoring_enable` (Boolean) Enable monitoring for this Baremetal server.

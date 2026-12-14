@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"time"
 
@@ -18,9 +19,32 @@ func NewBaremetalService(client *Client) *BaremetalService {
 	return &BaremetalService{client: client}
 }
 
-// Deploy deploys a new baremetal server
+// newIdempotencyKey returns a random UUID v4.
+func newIdempotencyKey() (string, error) {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	b[6] = (b[6] & 0x0f) | 0x40
+	b[8] = (b[8] & 0x3f) | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:]), nil
+}
+
+// Deploy deploys a new baremetal server. With PaymentMethod "bank_transfer" the returned
+// TaskResponse holds the unpaid invoice (Status "awaiting_payment", InvoiceNumber, DueDate,
+// Total, BankInfo ...) and the Idempotency-Key header is sent (IdempotencyKey or a generated UUID).
 func (b *BaremetalService) Deploy(ctx context.Context, projectID int, req *CreateBaremetalRequest) (*TaskResponse, error) {
 	var result TaskResponse
+	key := req.IdempotencyKey
+	if key == "" && req.PaymentMethod == "bank_transfer" {
+		var err error
+		if key, err = newIdempotencyKey(); err != nil {
+			return nil, fmt.Errorf("failed to deploy baremetal: %w", err)
+		}
+	}
+	if key != "" {
+		ctx = withHeader(ctx, "Idempotency-Key", key)
+	}
 	err := b.client.Post(ctx, fmt.Sprintf("/baremetal/deploy/%d", projectID), req, &result)
 	if err != nil {
 		return nil, fmt.Errorf("failed to deploy baremetal: %w", err)
@@ -271,10 +295,24 @@ func (b *BaremetalService) DetachNetwork(ctx context.Context, baremetalRef strin
 	return nil
 }
 
+// BaremetalPrice is one billing period a model is sold for. Price is the USD total of the
+// whole period; DiscountPercent is the saving against paying monthly (0 for monthly).
+type BaremetalPrice struct {
+	Period            string  `json:"period"` // monthly, quarterly, semiannually, yearly
+	Months            int     `json:"months"`
+	Price             float64 `json:"price"`
+	SetupFee          float64 `json:"setup_fee"`
+	MonthlyEquivalent float64 `json:"monthly_equivalent"`
+	DiscountPercent   float64 `json:"discount_percent"`
+}
+
 // BaremetalModelOffer is a server model on sale in a location
 type BaremetalModelOffer struct {
-	ModelName      string  `json:"model_name"`
-	Price          float64 `json:"price"`
+	ModelName string  `json:"model_name"`
+	Price     float64 `json:"price"`
+	// Prices lists the periods the model is sold for; a period is sold only if its row exists.
+	Prices []BaremetalPrice `json:"prices"`
+	// DiscountValue and DiscountType are deprecated: always 0 and "fixed", kept for compatibility.
 	DiscountValue  float64 `json:"discount_value"`
 	DiscountType   string  `json:"discount_type"`
 	CPU            string  `json:"cpu"`

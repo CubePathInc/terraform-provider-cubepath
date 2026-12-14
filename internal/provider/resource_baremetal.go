@@ -24,6 +24,7 @@ var (
 	_ resource.Resource                = &baremetalResource{}
 	_ resource.ResourceWithConfigure   = &baremetalResource{}
 	_ resource.ResourceWithImportState = &baremetalResource{}
+	_ resource.ResourceWithModifyPlan  = &baremetalResource{}
 )
 
 func NewBaremetalResource() resource.Resource {
@@ -42,6 +43,7 @@ type baremetalResourceModel struct {
 	ProjectID        types.Int64    `tfsdk:"project_id"`
 	Location         types.String   `tfsdk:"location"`
 	ModelName        types.String   `tfsdk:"model_name"`
+	BillingPeriod    types.String   `tfsdk:"billing_period"`
 	OSName           types.String   `tfsdk:"os_name"`
 	DiskLayoutName   types.String   `tfsdk:"disk_layout_name"`
 	User             types.String   `tfsdk:"user"`
@@ -114,6 +116,22 @@ func (r *baremetalResource) Schema(ctx context.Context, _ resource.SchemaRequest
 				Required:    true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
+				},
+			},
+			"billing_period": schema.StringAttribute{
+				Description: "Months paid up front when the server is ordered, and the period it is renewed at: 'monthly' (1 month, " +
+					"the default), 'quarterly' (3), 'semiannually' (6) or 'yearly' (12). The price of each period is in the " +
+					"'prices' of the cubepath_baremetal_models data source. It applies to the order and its renewals and cannot be " +
+					"changed from Terraform once the server exists: changing it fails the plan (it does not replace the server). " +
+					"It is read back from the API, so an imported server shows its real period. Servers are always paid by card " +
+					"from Terraform; bank transfer orders are not supported by this resource.",
+				Optional: true,
+				Computed: true,
+				Validators: []validator.String{
+					StringOneOf("monthly", "quarterly", "semiannually", "yearly"),
+				},
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
 			"os_name": schema.StringAttribute{
@@ -231,6 +249,32 @@ func (r *baremetalResource) Schema(ctx context.Context, _ resource.SchemaRequest
 	}
 }
 
+// ModifyPlan refuses to change billing_period on an existing server: the period belongs to
+// the order and its renewals, and replacing a dedicated server for it would destroy it.
+func (r *baremetalResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+	var state, plan baremetalResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if state.BillingPeriod.IsNull() || state.BillingPeriod.IsUnknown() || plan.BillingPeriod.IsNull() || plan.BillingPeriod.IsUnknown() {
+		return
+	}
+	if state.BillingPeriod.ValueString() != plan.BillingPeriod.ValueString() {
+		resp.Diagnostics.AddAttributeError(
+			path.Root("billing_period"),
+			"billing_period cannot be changed",
+			"The server is billed '"+state.BillingPeriod.ValueString()+"' and the configuration asks for '"+plan.BillingPeriod.ValueString()+
+				"'. The billing period applies to the order and its renewals and cannot be changed from Terraform. "+
+				"Set billing_period back to '"+state.BillingPeriod.ValueString()+"' (or remove it); the server is not touched.",
+		)
+	}
+}
+
 func (r *baremetalResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	if req.ProviderData == nil {
 		return
@@ -278,6 +322,13 @@ func (r *baremetalResource) Create(ctx context.Context, req resource.CreateReque
 	} else {
 		createReq.Label = plan.Hostname.ValueString()
 	}
+
+	if !plan.BillingPeriod.IsNull() && !plan.BillingPeriod.IsUnknown() && plan.BillingPeriod.ValueString() != "" {
+		createReq.BillingPeriod = plan.BillingPeriod.ValueString()
+	} else {
+		createReq.BillingPeriod = "monthly"
+	}
+	createReq.PaymentMethod = "card"
 
 	if !plan.User.IsNull() && plan.User.ValueString() != "" {
 		createReq.User = plan.User.ValueString()
@@ -615,6 +666,14 @@ func (r *baremetalResource) updateStateFromBaremetal(ctx context.Context, state 
 	state.RAM = types.Int64Value(int64(bm.BaremetalModel.RAM))
 	state.StorageType = types.StringValue(bm.BaremetalModel.StorageType)
 	state.DiskSize = types.StringValue(bm.BaremetalModel.DiskSize)
+
+	// Billing period: the period the server is renewed at. Without it in the answer, keep
+	// what the state holds (the planned value after create), or monthly.
+	if bm.Pricing != nil && bm.Pricing.BillingPeriod != "" {
+		state.BillingPeriod = types.StringValue(bm.Pricing.BillingPeriod)
+	} else if state.BillingPeriod.IsNull() || state.BillingPeriod.IsUnknown() {
+		state.BillingPeriod = types.StringValue("monthly")
+	}
 
 	// User
 	if bm.User != "" {

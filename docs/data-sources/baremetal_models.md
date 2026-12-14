@@ -30,15 +30,28 @@ Lists the baremetal server models on sale (model_name of cubepath_baremetal), wi
 Read-Only:
 
 - `cpu` (String) CPU.
-- `discount_type` (String) Discount type: fixed or percentage.
-- `discount_value` (Number) Discount.
+- `discount_type` (String, Deprecated) Deprecated: always fixed, it means nothing now. Use prices.
+- `discount_value` (Number, Deprecated) Deprecated: always 0, it means nothing now. Use prices.
 - `disk_size` (String) Disks (for example 2x960GB).
 - `disk_type` (String) Disk type.
 - `location_name` (String) Location.
 - `model_name` (String) Model name.
 - `port_gbps` (Number) Network port speed, in Gbps.
-- `price` (Number) Monthly price before discount.
+- `price` (Number) Monthly price (the monthly row of prices).
+- `prices` (Attributes List) Billing periods the model is sold for (cubepath_baremetal billing_period). A period is sold only if it is in the list. (see [below for nested schema](#nestedatt--models--prices))
 - `ram_size` (Number) RAM, in GB.
 - `ram_type` (String) RAM type.
 - `setup` (Number) Setup fee.
 - `stock_available` (Number) Servers in stock.
+
+<a id="nestedatt--models--prices"></a>
+### Nested Schema for `models.prices`
+
+Read-Only:
+
+- `discount_percent` (Number) Saving against paying monthly, in percent (0 for monthly).
+- `monthly_equivalent` (Number) Price per month of the period.
+- `months` (Number) Months of the period (1, 3, 6 or 12).
+- `period` (String) monthly, quarterly, semiannually or yearly.
+- `price` (Number) USD total of the whole period.
+- `setup_fee` (Number) Setup fee, in USD.

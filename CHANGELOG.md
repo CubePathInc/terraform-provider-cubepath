@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.21.0 (2026-12-14)
+
+- `cubepath_baremetal`: new optional `billing_period` (`monthly`, `quarterly`, `semiannually` or `yearly`; default
+  `monthly`): the months paid up front when the server is ordered, renewed at the same period. It is sent when the
+  server is created and read back from the API (`pricing.billing_period`), so imports and drift show the real period.
+  It cannot be changed once the server exists: a change fails the plan with an error (it never replaces the server).
+  Servers are paid by card from Terraform; bank transfer orders are not supported by the resource.
+- `cubepath_baremetal_models`: each model has a new `prices` list (`period`, `months`, `price` = USD total of the whole
+  period, `setup_fee`, `monthly_equivalent`, `discount_percent`). A period is on sale only if it is in the list.
+  `discount_value` and `discount_type` are deprecated: they are always 0 and `fixed`.
+
 ## 0.20.0 (2026-12-14)
 
 - `cubepath_ddos_protection_profile`: new optional `udp_src_pps` (the per source UDP limit of

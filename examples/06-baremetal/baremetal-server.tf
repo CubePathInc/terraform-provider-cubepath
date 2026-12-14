@@ -36,6 +36,11 @@ resource "cubepath_baremetal" "web" {
   # Optional: custom user (defaults to root)
   # user = "admin"
 
+  # Optional: months paid up front and renewed at the same period: monthly (default),
+  # quarterly, semiannually or yearly. The prices are in data.cubepath_baremetal_models.
+  # It cannot be changed once the server exists. Always paid by card (no bank transfer).
+  # billing_period = "quarterly"
+
   # Optional: disk layout
   # disk_layout_name = "raid1"
 

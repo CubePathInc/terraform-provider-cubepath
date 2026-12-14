@@ -2,6 +2,7 @@ package client
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 )
 
@@ -143,22 +144,36 @@ type FloatingIP struct {
 // Baremetal represents a baremetal server
 type Baremetal struct {
 	// ID is the server uuid; UUID carries the same value.
-	ID               string         `json:"id"`
-	UUID             string         `json:"uuid"`
-	Hostname         string         `json:"hostname"`
-	Label            string         `json:"label"`
-	ProjectID        int            `json:"project_id"`
-	Status           string         `json:"status"`
-	User             string         `json:"user"`
-	OS               *OSInfo        `json:"os"`
-	Location         Location       `json:"location"`
-	BaremetalModel   BaremetalModel `json:"baremetal_model"`
-	FloatingIPs      []FloatingIP   `json:"floating_ips"`
-	MonitoringEnable bool           `json:"monitoring_enable"`
-	Protected        bool           `json:"protected"`
-	SSHKeys          []SSHKey       `json:"ssh_keys"`
-	Network          *NetworkInfo   `json:"network,omitempty"`
-	CreatedAt        time.Time      `json:"created_at"`
+	ID             string         `json:"id"`
+	UUID           string         `json:"uuid"`
+	Hostname       string         `json:"hostname"`
+	Label          string         `json:"label"`
+	ProjectID      int            `json:"project_id"`
+	Status         string         `json:"status"`
+	User           string         `json:"user"`
+	OS             *OSInfo        `json:"os"`
+	Location       Location       `json:"location"`
+	BaremetalModel BaremetalModel `json:"baremetal_model"`
+	// Pricing is the billing of the server; its BillingPeriod is the period it is renewed at.
+	Pricing          *BaremetalPricing `json:"pricing,omitempty"`
+	FloatingIPs      []FloatingIP      `json:"floating_ips"`
+	MonitoringEnable bool              `json:"monitoring_enable"`
+	Protected        bool              `json:"protected"`
+	SSHKeys          []SSHKey          `json:"ssh_keys"`
+	Network          *NetworkInfo      `json:"network,omitempty"`
+	CreatedAt        time.Time         `json:"created_at"`
+}
+
+// BaremetalPricing is the pricing block of a baremetal server in GET /projects/
+type BaremetalPricing struct {
+	Price        float64 `json:"price"`
+	Frequency    *string `json:"frequency"`
+	MonthlyTotal float64 `json:"monthly_total"`
+	// BillingPeriod is monthly, quarterly, semiannually or yearly (hourly servers have none).
+	BillingPeriod string  `json:"billing_period"`
+	PeriodMonths  int     `json:"period_months"`
+	PeriodTotal   float64 `json:"period_total"`
+	Currency      string  `json:"currency"`
 }
 
 // BaremetalModel represents a baremetal server model
@@ -281,6 +296,16 @@ type CreateBaremetalRequest struct {
 	SSHKeyIDs      []int  `json:"ssh_key_ids,omitempty"`
 	OSName         string `json:"os_name,omitempty"`
 	DiskLayoutName string `json:"disk_layout_name,omitempty"`
+	// BillingPeriod is monthly (default), quarterly, semiannually or yearly: the months paid up
+	// front, renewed at the same period. Empty lets the API apply its default.
+	BillingPeriod string `json:"billing_period,omitempty"`
+	// PaymentMethod is card (default) or bank_transfer. A bank transfer order is not charged:
+	// the API answers awaiting_payment with an unpaid invoice (see TaskResponse).
+	PaymentMethod string `json:"payment_method,omitempty"`
+	// IdempotencyKey is sent as the Idempotency-Key header. It is mandatory for bank_transfer:
+	// when empty, Deploy generates a random UUID for that call. For card orders it is only sent
+	// when set.
+	IdempotencyKey string `json:"-"`
 }
 
 // UpdateBaremetalRequest represents a request to update a baremetal server
@@ -303,6 +328,49 @@ type ReinstallBaremetalRequest struct {
 type TaskResponse struct {
 	TaskID  string `json:"task_id,omitempty"`
 	Message string `json:"message,omitempty"`
+
+	// The fields below are only filled by a baremetal deploy paid by bank transfer
+	// (status "awaiting_payment").
+	Detail        string                 `json:"detail,omitempty"`
+	Status        string                 `json:"status,omitempty"`
+	PaymentMethod string                 `json:"payment_method,omitempty"`
+	Hostname      string                 `json:"hostname,omitempty"`
+	Model         string                 `json:"model,omitempty"`
+	Location      string                 `json:"location,omitempty"`
+	BillingPeriod string                 `json:"billing_period,omitempty"`
+	PeriodMonths  int                    `json:"period_months,omitempty"`
+	SetupFee      float64                `json:"setup_fee,omitempty"`
+	PeriodPrice   float64                `json:"period_price,omitempty"`
+	MonthlyPrice  float64                `json:"monthly_price,omitempty"`
+	AddonsPeriod  float64                `json:"addons_period,omitempty"`
+	AddonsSetup   float64                `json:"addons_setup,omitempty"`
+	Total         float64                `json:"total,omitempty"`
+	Currency      string                 `json:"currency,omitempty"`
+	InvoiceNumber string                 `json:"invoice_number,omitempty"`
+	DueDate       string                 `json:"due_date,omitempty"`
+	BankInfo      map[string]interface{} `json:"bank_info,omitempty"`
+}
+
+// UnmarshalJSON accepts task_id as a string or as a number (a bank transfer answer has a number).
+func (t *TaskResponse) UnmarshalJSON(data []byte) error {
+	type plain TaskResponse
+	aux := struct {
+		*plain
+		TaskID json.RawMessage `json:"task_id"`
+	}{plain: (*plain)(t)}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	t.TaskID = ""
+	if raw := strings.TrimSpace(string(aux.TaskID)); raw != "" && raw != "null" {
+		var s string
+		if json.Unmarshal(aux.TaskID, &s) == nil {
+			t.TaskID = s
+		} else {
+			t.TaskID = raw
+		}
+	}
+	return nil
 }
 
 // FirewallRule represents a single firewall rule

@@ -151,7 +151,7 @@ resource "cubepath_vps" "web" {
 - `cubepath_nat_gateways` - List NAT gateways
 - `cubepath_kubernetes_loadbalancers` - Load balancers targeting a Kubernetes cluster
 - `cubepath_vps_isos` - ISO images that can be mounted on a VPS
-- `cubepath_baremetal_models` - Baremetal server models on sale, with price and stock
+- `cubepath_baremetal_models` - Baremetal server models on sale, with stock and the price of each billing period (`prices`)
 
 ## Examples
 

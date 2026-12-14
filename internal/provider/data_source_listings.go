@@ -325,20 +325,30 @@ type baremetalModelsModel struct {
 	Models       []baremetalOfferModel `tfsdk:"models"`
 }
 
+type baremetalPriceModel struct {
+	Period            types.String  `tfsdk:"period"`
+	Months            types.Int64   `tfsdk:"months"`
+	Price             types.Float64 `tfsdk:"price"`
+	SetupFee          types.Float64 `tfsdk:"setup_fee"`
+	MonthlyEquivalent types.Float64 `tfsdk:"monthly_equivalent"`
+	DiscountPercent   types.Float64 `tfsdk:"discount_percent"`
+}
+
 type baremetalOfferModel struct {
-	ModelName      types.String  `tfsdk:"model_name"`
-	LocationName   types.String  `tfsdk:"location_name"`
-	Price          types.Float64 `tfsdk:"price"`
-	DiscountValue  types.Float64 `tfsdk:"discount_value"`
-	DiscountType   types.String  `tfsdk:"discount_type"`
-	Setup          types.Float64 `tfsdk:"setup"`
-	CPU            types.String  `tfsdk:"cpu"`
-	RAMSize        types.Int64   `tfsdk:"ram_size"`
-	RAMType        types.String  `tfsdk:"ram_type"`
-	DiskSize       types.String  `tfsdk:"disk_size"`
-	DiskType       types.String  `tfsdk:"disk_type"`
-	PortGbps       types.Int64   `tfsdk:"port_gbps"`
-	StockAvailable types.Int64   `tfsdk:"stock_available"`
+	ModelName      types.String          `tfsdk:"model_name"`
+	LocationName   types.String          `tfsdk:"location_name"`
+	Price          types.Float64         `tfsdk:"price"`
+	DiscountValue  types.Float64         `tfsdk:"discount_value"`
+	DiscountType   types.String          `tfsdk:"discount_type"`
+	Prices         []baremetalPriceModel `tfsdk:"prices"`
+	Setup          types.Float64         `tfsdk:"setup"`
+	CPU            types.String          `tfsdk:"cpu"`
+	RAMSize        types.Int64           `tfsdk:"ram_size"`
+	RAMType        types.String          `tfsdk:"ram_type"`
+	DiskSize       types.String          `tfsdk:"disk_size"`
+	DiskType       types.String          `tfsdk:"disk_type"`
+	PortGbps       types.Int64           `tfsdk:"port_gbps"`
+	StockAvailable types.Int64           `tfsdk:"stock_available"`
 }
 
 func (d *baremetalModelsDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -359,11 +369,25 @@ func (d *baremetalModelsDataSource) Schema(_ context.Context, _ datasource.Schem
 				Computed:    true,
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
-						"model_name":      schema.StringAttribute{Description: "Model name.", Computed: true},
-						"location_name":   schema.StringAttribute{Description: "Location.", Computed: true},
-						"price":           schema.Float64Attribute{Description: "Monthly price before discount.", Computed: true},
-						"discount_value":  schema.Float64Attribute{Description: "Discount.", Computed: true},
-						"discount_type":   schema.StringAttribute{Description: "Discount type: fixed or percentage.", Computed: true},
+						"model_name":     schema.StringAttribute{Description: "Model name.", Computed: true},
+						"location_name":  schema.StringAttribute{Description: "Location.", Computed: true},
+						"price":          schema.Float64Attribute{Description: "Monthly price (the monthly row of prices).", Computed: true},
+						"discount_value": schema.Float64Attribute{Description: "Deprecated: always 0, it means nothing now. Use prices.", Computed: true, DeprecationMessage: "Always 0. Use prices (discount_percent) instead."},
+						"discount_type":  schema.StringAttribute{Description: "Deprecated: always fixed, it means nothing now. Use prices.", Computed: true, DeprecationMessage: "Always fixed. Use prices (discount_percent) instead."},
+						"prices": schema.ListNestedAttribute{
+							Description: "Billing periods the model is sold for (cubepath_baremetal billing_period). A period is sold only if it is in the list.",
+							Computed:    true,
+							NestedObject: schema.NestedAttributeObject{
+								Attributes: map[string]schema.Attribute{
+									"period":             schema.StringAttribute{Description: "monthly, quarterly, semiannually or yearly.", Computed: true},
+									"months":             schema.Int64Attribute{Description: "Months of the period (1, 3, 6 or 12).", Computed: true},
+									"price":              schema.Float64Attribute{Description: "USD total of the whole period.", Computed: true},
+									"setup_fee":          schema.Float64Attribute{Description: "Setup fee, in USD.", Computed: true},
+									"monthly_equivalent": schema.Float64Attribute{Description: "Price per month of the period.", Computed: true},
+									"discount_percent":   schema.Float64Attribute{Description: "Saving against paying monthly, in percent (0 for monthly).", Computed: true},
+								},
+							},
+						},
 						"setup":           schema.Float64Attribute{Description: "Setup fee.", Computed: true},
 						"cpu":             schema.StringAttribute{Description: "CPU.", Computed: true},
 						"ram_size":        schema.Int64Attribute{Description: "RAM, in GB.", Computed: true},
@@ -403,7 +427,19 @@ func (d *baremetalModelsDataSource) Read(ctx context.Context, req datasource.Rea
 			continue
 		}
 		for _, m := range loc.Models {
+			prices := make([]baremetalPriceModel, 0, len(m.Prices))
+			for _, pr := range m.Prices {
+				prices = append(prices, baremetalPriceModel{
+					Period:            types.StringValue(pr.Period),
+					Months:            types.Int64Value(int64(pr.Months)),
+					Price:             types.Float64Value(pr.Price),
+					SetupFee:          types.Float64Value(pr.SetupFee),
+					MonthlyEquivalent: types.Float64Value(pr.MonthlyEquivalent),
+					DiscountPercent:   types.Float64Value(pr.DiscountPercent),
+				})
+			}
 			state.Models = append(state.Models, baremetalOfferModel{
+				Prices:         prices,
 				ModelName:      types.StringValue(m.ModelName),
 				LocationName:   types.StringValue(loc.LocationName),
 				Price:          types.Float64Value(m.Price),

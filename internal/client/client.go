@@ -235,6 +235,22 @@ func (c *Client) doRequest(ctx context.Context, method, path string, body interf
 	return nil, fmt.Errorf("max retries exceeded: %w", lastErr)
 }
 
+// extraHeadersKey carries per-call HTTP headers in the context (for example Idempotency-Key).
+// The same context is used for every retry, so a retried call repeats the same header value.
+type extraHeadersKey struct{}
+
+func withHeader(ctx context.Context, key, value string) context.Context {
+	merged := map[string]string{key: value}
+	if old, ok := ctx.Value(extraHeadersKey{}).(map[string]string); ok {
+		for k, v := range old {
+			if k != key {
+				merged[k] = v
+			}
+		}
+	}
+	return context.WithValue(ctx, extraHeadersKey{}, merged)
+}
+
 // newRequest creates a new HTTP request
 func (c *Client) newRequest(ctx context.Context, method, path string, body interface{}) (*http.Request, error) {
 	url := c.baseURL + path
@@ -258,6 +274,11 @@ func (c *Client) newRequest(ctx context.Context, method, path string, body inter
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", c.userAgent)
+	if extra, ok := ctx.Value(extraHeadersKey{}).(map[string]string); ok {
+		for k, v := range extra {
+			req.Header.Set(k, v)
+		}
+	}
 
 	return req, nil
 }
