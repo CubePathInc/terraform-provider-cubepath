@@ -123,7 +123,7 @@ func (r *objectStorageEventDestinationResource) Schema(_ context.Context, _ reso
 				Computed:    true,
 			},
 			"rules_count": schema.Int64Attribute{
-				Description: "Number of rules using the destination.",
+				Description: "Number of bucket event rules using the destination. Spot event rules (`cubepath_spot_event_rule`) are not counted.",
 				Computed:    true,
 			},
 		},

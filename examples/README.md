@@ -129,6 +129,9 @@ S3 compatible Object Storage:
 ### 18. Server Management
 - `main.tf` - A VPS with protection, backups, a private network and a BGP peer, behind a load balancer with a health check
 
+### 19. Spot Instances
+- `main.tf` - A spot VPS on a plan found with the `cubepath_vps_plans` data source, and a webhook event destination with a rule that receives its interruption events
+
 ## Usage
 
 Navigate to any example directory and run:

@@ -15,6 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -243,6 +244,7 @@ type alertRuleModel struct {
 	TargetID        types.String  `tfsdk:"target_id"`
 	TargetName      types.String  `tfsdk:"target_name"`
 	MetricType      types.String  `tfsdk:"metric_type"`
+	RuleKind        types.String  `tfsdk:"rule_kind"`
 	Operator        types.String  `tfsdk:"operator"`
 	Threshold       types.Float64 `tfsdk:"threshold"`
 	DurationSeconds types.Int64   `tfsdk:"duration_seconds"`
@@ -258,9 +260,11 @@ func (r *alertRuleResource) Metadata(_ context.Context, req resource.MetadataReq
 
 func (r *alertRuleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages a Cloud Alerts rule: notifies the given channels when a metric of a VPS, baremetal " +
-			"server or availability group crosses a threshold for a sustained time, or when the usage of an Object " +
-			"Storage bucket or of the organization's Object Storage crosses a threshold. Import with the rule ID.",
+		Description: "Manages a Cloud Alerts rule: notifies the given channels when a signal of a resource crosses " +
+			"a threshold for a sustained time, or when the resource gets into a bad state. What can be watched, " +
+			"with the unit and range of each signal, is listed by the alert catalog of the API " +
+			"(GET /triggers/catalog, or `cubecli alert catalog`). The API checks the target, the signal and the " +
+			"condition when the rule is applied. Import with the rule ID.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:   "The ID of the rule.",
@@ -281,45 +285,48 @@ func (r *alertRuleResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Optional:    true,
 			},
 			"target_type": schema.StringAttribute{
-				Description: "What the rule watches: vps, baremetal, availability_group, object_storage_bucket or " +
-					"organization (the Object Storage usage of the whole organization).",
+				Description: "Kind of resource the rule watches, as listed in the alert catalog (for example vps, " +
+					"baremetal, availability_group, object_storage_bucket, organization, managed_database, " +
+					"kubernetes_cluster, load_balancer, nat_gateway or cdn_zone).",
 				Required: true,
-				Validators: []validator.String{StringOneOf(
-					"vps", "baremetal", "availability_group", "object_storage_bucket", "organization")},
 			},
 			"target_id": schema.StringAttribute{
-				Description: "ID of the VPS or baremetal server, UUID of the availability group or of the bucket, or " +
-					"the organization ID for organization rules. A bucket rule must be created in the bucket's project. For a baremetal server use its uuid (the id attribute of cubepath_baremetal).",
+				Description: "ID of the watched resource, of the kind the catalog gives for the target type: the VPS " +
+					"id, or the uuid of the other resources (for a baremetal server, the id attribute of " +
+					"cubepath_baremetal), or the organization ID for organization rules. A bucket rule must be " +
+					"created in the bucket's project.",
 				Required: true,
 			},
 			"target_name": schema.StringAttribute{
-				Description: "Name of the watched bucket, null for other targets.",
-				Computed:    true,
+				Description: "Name of the watched resource, when it has one (bucket, managed database, Kubernetes " +
+					"cluster, load balancer, NAT gateway or CDN zone), null for other targets.",
+				Computed: true,
 			},
 			"metric_type": schema.StringAttribute{
-				Description: "Metric: cpu, ram, disk, network_in or network_out for servers (baremetal servers only " +
-					"support network_in and network_out); storage_size_gb (GiB), storage_egress_gb_month (GiB this " +
-					"month, before the free tier), storage_error_rate_5xx or storage_error_rate_403 (percent of " +
-					"requests over the last 5 minutes, needs at least 20 requests) for buckets; storage_cost_month " +
-					"(USD billed so far this month, about an hour behind billing) or storage_egress_gb_month for " +
-					"organization rules.",
+				Description: "Signal to watch, a key of the alert catalog for the target type (for example cpu, ram, " +
+					"disk, network_in, network_out, storage_size_gb or node_memory_pressure).",
 				Required: true,
-				Validators: []validator.String{StringOneOf(
-					"cpu", "ram", "disk", "network_in", "network_out",
-					"storage_size_gb", "storage_egress_gb_month", "storage_error_rate_5xx", "storage_error_rate_403",
-					"storage_cost_month")},
+			},
+			"rule_kind": schema.StringAttribute{
+				Description: "threshold (the rule fires when the signal crosses the threshold) or state (it fires " +
+					"when the resource is in a bad state; operator and threshold are fixed by the signal).",
+				Computed:      true,
+				PlanModifiers: []planmodifier.String{keepWhileSignalUnchanged{}},
 			},
 			"operator": schema.StringAttribute{
-				Description: "Comparison: gt, gte, lt, lte or eq. Monthly metrics (storage_cost_month and " +
-					"storage_egress_gb_month) only accept gt and gte.",
-				Required:   true,
-				Validators: []validator.String{StringOneOf("gt", "gte", "lt", "lte", "eq")},
+				Description: "Comparison: gt, gte, lt, lte or eq, as the signal allows (monthly signals only accept " +
+					"gt and gte). Required for a threshold signal; leave it out for a state signal. When " +
+					"omitted, the value the API keeps for the rule is used.",
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.String{keepWhileSignalUnchanged{}},
 			},
 			"threshold": schema.Float64Attribute{
-				Description: "Threshold, 0 to 1000000 for server metrics (percent for cpu, ram and disk). Object " +
-					"Storage metrics need a value above 0 and at most 1048576 for storage_size_gb, 100 for the error " +
-					"rates and 1000000 for storage_egress_gb_month and storage_cost_month.",
-				Required: true,
+				Description: "Threshold, in the unit of the signal and within its range (see the alert catalog). " +
+					"Required for a threshold signal; leave it out for a state signal.",
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.Float64{keepWhileSignalUnchangedFloat{}},
 			},
 			"duration_seconds": schema.Int64Attribute{
 				Description: "How long the condition must hold before the rule fires, 60 to 3600. Defaults to 300. " +
@@ -393,7 +400,7 @@ func (r *alertRuleResource) Create(ctx context.Context, req resource.CreateReque
 		TargetID:        plan.TargetID.ValueString(),
 		MetricType:      plan.MetricType.ValueString(),
 		Operator:        plan.Operator.ValueString(),
-		Threshold:       plan.Threshold.ValueFloat64(),
+		Threshold:       knownFloat(plan.Threshold),
 		DurationSeconds: int(plan.DurationSeconds.ValueInt64()),
 		CooldownSeconds: int(plan.CooldownSeconds.ValueInt64()),
 		Actions:         alertActions(channels),
@@ -444,14 +451,13 @@ func (r *alertRuleResource) Update(ctx context.Context, req resource.UpdateReque
 		return
 	}
 
-	threshold := plan.Threshold.ValueFloat64()
 	updateReq := &client.UpdateAlertRuleRequest{
 		Name:            knownString(plan.Name),
 		TargetType:      knownString(plan.TargetType),
 		TargetID:        knownString(plan.TargetID),
 		MetricType:      knownString(plan.MetricType),
 		Operator:        knownString(plan.Operator),
-		Threshold:       &threshold,
+		Threshold:       knownFloat(plan.Threshold),
 		DurationSeconds: knownInt(plan.DurationSeconds),
 		CooldownSeconds: knownInt(plan.CooldownSeconds),
 	}
@@ -521,6 +527,7 @@ func fillAlertRule(state *alertRuleModel, rule *client.AlertRule) {
 	state.TargetID = sameOrAPI(state.TargetID, rule.TargetID)
 	state.TargetName = stringOrNull(rule.TargetName)
 	state.MetricType = types.StringValue(rule.MetricType)
+	state.RuleKind = types.StringValue(rule.RuleKind)
 	state.Operator = types.StringValue(rule.Operator)
 	state.Threshold = types.Float64Value(rule.Threshold)
 	state.DurationSeconds = types.Int64Value(int64(rule.DurationSeconds))
@@ -532,4 +539,57 @@ func fillAlertRule(state *alertRuleModel, rule *client.AlertRule) {
 // ValidateConfig requires the uuid when the target is a baremetal server.
 func (r *alertRuleResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
 	validateBaremetalTarget(ctx, req.Config, "target_type", "target_id", &resp.Diagnostics)
+}
+
+// keepWhileSignalUnchanged plans the operator the API keeps for a rule when it is not configured and the rule
+// still watches the same signal of the same resource kind (a state rule has a fixed condition the API chose,
+// and it would otherwise show "known after apply" on every update). If the signal changes the value is left
+// unknown: the API decides it, or asks for it.
+type keepWhileSignalUnchanged struct{}
+
+func (keepWhileSignalUnchanged) Description(_ context.Context) string {
+	return "Keeps the current value when it is not configured and the watched signal does not change."
+}
+
+func (m keepWhileSignalUnchanged) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (keepWhileSignalUnchanged) PlanModifyString(ctx context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	if signalUnchanged(ctx, req.Plan, req.State, req.ConfigValue.IsNull(), req.State.Raw.IsNull()) {
+		resp.PlanValue = req.StateValue
+	}
+}
+
+// keepWhileSignalUnchangedFloat is keepWhileSignalUnchanged for the threshold.
+type keepWhileSignalUnchangedFloat struct{}
+
+func (keepWhileSignalUnchangedFloat) Description(_ context.Context) string {
+	return "Keeps the current value when it is not configured and the watched signal does not change."
+}
+
+func (m keepWhileSignalUnchangedFloat) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (keepWhileSignalUnchangedFloat) PlanModifyFloat64(ctx context.Context, req planmodifier.Float64Request, resp *planmodifier.Float64Response) {
+	if signalUnchanged(ctx, req.Plan, req.State, req.ConfigValue.IsNull(), req.State.Raw.IsNull()) {
+		resp.PlanValue = req.StateValue
+	}
+}
+
+func signalUnchanged(ctx context.Context, plan tfsdk.Plan, state tfsdk.State, notConfigured, noState bool) bool {
+	if noState || !notConfigured {
+		return false
+	}
+	for _, attr := range []string{"target_type", "metric_type"} {
+		var planned, current types.String
+		if plan.GetAttribute(ctx, path.Root(attr), &planned).HasError() || state.GetAttribute(ctx, path.Root(attr), &current).HasError() {
+			return false
+		}
+		if planned.IsUnknown() || !planned.Equal(current) {
+			return false
+		}
+	}
+	return true
 }

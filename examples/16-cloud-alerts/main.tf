@@ -58,3 +58,17 @@ resource "cubepath_alert_rule" "disk" {
   threshold   = 90
   channel_ids = [cubepath_alert_channel.email.id]
 }
+
+# A state signal has a fixed condition: leave out operator and threshold
+variable "cluster_id" {
+  type = string
+}
+
+resource "cubepath_alert_rule" "node_memory" {
+  project_id  = var.project_id
+  name        = "cluster node memory pressure"
+  target_type = "kubernetes_cluster"
+  target_id   = var.cluster_id
+  metric_type = "node_memory_pressure"
+  channel_ids = [cubepath_alert_channel.email.id]
+}

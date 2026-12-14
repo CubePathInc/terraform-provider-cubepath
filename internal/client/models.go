@@ -56,7 +56,25 @@ type VPS struct {
 	BackupEnabled  bool               `json:"backup_enabled"`
 	Protected      bool               `json:"protected"`
 	MountedISO     *VPSMountedISO     `json:"mounted_iso,omitempty"`
-	CreatedAt      time.Time          `json:"created_at"`
+	// Spot is null unless the plan is a spot plan
+	Spot      *VPSSpot  `json:"spot,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// VPSSpot is the spot block of a VPS on a spot plan: the interruption notice, when there is one, and the risk
+// of getting one soon ("normal" or "elevated")
+type VPSSpot struct {
+	Interruption     *VPSSpotInterruption `json:"interruption"`
+	InterruptionRisk string               `json:"interruption_risk"`
+}
+
+// VPSSpotInterruption is the notice of an interruption: the server is deleted at ActionAt (UTC, RFC 3339)
+type VPSSpotInterruption struct {
+	ID         string `json:"id"`
+	Action     string `json:"action"`
+	NoticeAt   string `json:"notice_at"`
+	ActionAt   string `json:"action_at"`
+	HardStopAt string `json:"hard_stop_at"`
 }
 
 // VPSMountedISO is the ISO attached to a VPS
@@ -81,6 +99,7 @@ type VPSPlan struct {
 	Storage      int    `json:"storage"`
 	Bandwidth    int    `json:"bandwidth"`
 	PricePerHour string `json:"price_per_hour"` // API returns as string
+	Spot         bool   `json:"spot"`
 }
 
 // VPSTemplate represents a VPS template/operating system
@@ -171,6 +190,11 @@ type ProjectResponse struct {
 // PricingResponse represents the response from GET /pricing
 type PricingResponse struct {
 	VPS VPSPricing `json:"vps"`
+}
+
+// VPSPlansResponse represents the response from GET /vps/plans
+type VPSPlansResponse struct {
+	Locations []LocationPricing `json:"locations"`
 }
 
 // VPSPricing represents VPS pricing information

@@ -24,3 +24,14 @@ func (p *Pricing) Get(ctx context.Context) (*PricingResponse, error) {
 	}
 	return &result, nil
 }
+
+// Plans retrieves the orderable VPS plans by location and cluster (GET /vps/plans). Unlike
+// /pricing, this catalog carries the spot flag of every plan.
+func (p *Pricing) Plans(ctx context.Context) (*VPSPlansResponse, error) {
+	var result VPSPlansResponse
+	err := p.client.Get(ctx, "/vps/plans", &result)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get VPS plans: %w", err)
+	}
+	return &result, nil
+}

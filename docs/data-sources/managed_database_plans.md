@@ -3,12 +3,12 @@
 page_title: "cubepath_managed_database_plans Data Source - cubepath"
 subcategory: ""
 description: |-
-  Lists the Managed Database plans, cheapest first. Sizes and prices are per node: a database costs price_per_hour x replicas.
+  Lists the Managed Database plans, cheapest first, with the engine versions and the limits of each. Sizes and prices are per node: a database costs price_per_hour x replicas.
 ---
 
 # cubepath_managed_database_plans (Data Source)
 
-Lists the Managed Database plans, cheapest first. Sizes and prices are per node: a database costs price_per_hour x replicas.
+Lists the Managed Database plans, cheapest first, with the engine versions and the limits of each. Sizes and prices are per node: a database costs price_per_hour x replicas.
 
 
 
@@ -17,7 +17,7 @@ Lists the Managed Database plans, cheapest first. Sizes and prices are per node:
 
 ### Optional
 
-- `engine` (String) Only list plans of this engine: mysql, postgresql or valkey.
+- `engine` (String) Only list plans of this engine: mysql, postgresql, valkey, clickhouse or kafka.
 - `location_name` (String) Only list plans of this location (for example eu-bcn-1).
 
 ### Read-Only
@@ -33,6 +33,7 @@ Read-Only:
 - `cpu` (Number) vCPUs per node.
 - `description` (String) Plan description.
 - `engine` (String) Engine of the plan.
+- `limits` (Map of Number) Limits of the plan that matter to a customer, by name (for example max_partitions and max_partitions_per_topic for kafka, max_table_num_to_throw for clickhouse). A limit the plan does not set is null.
 - `location_name` (String) Location of the plan.
 - `max_replicas` (Number) Maximum number of nodes.
 - `memory_gb` (Number) Memory per node, in GB.
@@ -40,3 +41,4 @@ Read-Only:
 - `price_per_hour` (Number) Price per node per hour.
 - `storage_gb` (Number) Storage per node, in GB.
 - `uuid` (String) Plan UUID, used as plan_uuid.
+- `versions` (List of String) Engine versions a database on this plan can be created with, newest first (the first is the default). Use one as the version of cubepath_managed_database.

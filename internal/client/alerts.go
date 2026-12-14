@@ -40,7 +40,7 @@ type AlertRuleAction struct {
 	Enabled       bool   `json:"enabled"`
 }
 
-// AlertRule is a Cloud Alert: a metric threshold on a server, availability group, bucket or organization
+// AlertRule is a Cloud Alert: a threshold on a signal of a resource, or a resource state (RuleKind "state")
 type AlertRule struct {
 	ID              string            `json:"id"`
 	ProjectID       int               `json:"project_id"`
@@ -50,6 +50,7 @@ type AlertRule struct {
 	TargetID        string            `json:"target_id"`
 	TargetName      *string           `json:"target_name"`
 	MetricType      string            `json:"metric_type"`
+	RuleKind        string            `json:"rule_kind"`
 	Operator        string            `json:"operator"`
 	Threshold       float64           `json:"threshold"`
 	DurationSeconds int               `json:"duration_seconds"`
@@ -67,8 +68,8 @@ type CreateAlertRuleRequest struct {
 	TargetType      string            `json:"target_type"`
 	TargetID        string            `json:"target_id"`
 	MetricType      string            `json:"metric_type"`
-	Operator        string            `json:"operator"`
-	Threshold       float64           `json:"threshold"`
+	Operator        string            `json:"operator,omitempty"`
+	Threshold       *float64          `json:"threshold,omitempty"`
 	DurationSeconds int               `json:"duration_seconds"`
 	CooldownSeconds int               `json:"cooldown_seconds"`
 	Actions         []AlertRuleAction `json:"actions"`

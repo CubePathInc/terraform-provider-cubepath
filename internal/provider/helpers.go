@@ -199,6 +199,15 @@ func (m keepStateWhenUnset) PlanModifyString(_ context.Context, req planmodifier
 	resp.PlanValue = req.StateValue
 }
 
+// knownFloat returns the value of an attribute, or nil when it is null or unknown.
+func knownFloat(v types.Float64) *float64 {
+	if v.IsNull() || v.IsUnknown() {
+		return nil
+	}
+	f := v.ValueFloat64()
+	return &f
+}
+
 // keepStateInt64WhenUnset plans the prior state value when the attribute is not configured, so an
 // attribute the API fills in does not show a change on every plan. On create it leaves the plan
 // alone (unknown), the resource sets it after the apply.

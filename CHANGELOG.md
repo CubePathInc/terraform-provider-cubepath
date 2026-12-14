@@ -11,6 +11,50 @@
 - `cubepath_ddos_protection_profile`: destroying a profile that had always-on mitigation also sets
   `udp_validation_level` to 0 first, as level 2 is only accepted with always-on.
 
+## 0.19.0 (2026-12-13)
+
+- `cubepath_alert_rule`: `target_type` and `metric_type` no longer have a closed list in the provider. The API checks
+  them when the rule is applied, so new targets (Kubernetes clusters, load balancers, NAT gateways, CDN zones, managed
+  databases) and new signals work without updating the provider. The alert catalog of the API lists what can be watched.
+- `cubepath_alert_rule`: `operator` and `threshold` are optional. A threshold signal still needs both; a state signal
+  (for example `node_memory_pressure` of a Kubernetes cluster) has a fixed condition, so leave them out and the rule
+  reads back `eq` and `1`. Existing rules keep their state untouched.
+- `cubepath_alert_rule`: new read only `rule_kind` attribute (`threshold` or `state`), and `target_name` is filled for
+  managed databases, Kubernetes clusters, load balancers, NAT gateways and CDN zones as well as buckets.
+
+## 0.18.0 (2026-12-13)
+
+- Spot instances. `cubepath_vps` has a new read only `spot` attribute, null unless the plan is a spot plan: its
+  `interruption` (`id`, `action`, `notice_at`, `action_at`, `hard_stop_at`) holds the notice while there is one, and
+  `interruption_risk` is `normal` or `elevated`. An interrupted spot VPS is deleted; the next `terraform plan` drops it
+  from the state and `terraform apply` creates it again.
+- `cubepath_vps_plans` data source: new `spot` attribute on each plan. The data source now reads `GET /vps/plans`
+  instead of `GET /pricing`, which does not carry the spot flag.
+- New `cubepath_spot_event_rule` resource: sends the spot events (`vps.spot.interruption_notice`,
+  `vps.spot.interrupted`, `vps.spot.interruption_risk`, `vps.spot.interruption_cancelled`) of the organization, or of
+  one project, to an event destination (`cubepath_object_storage_event_destination`). Import with the rule UUID.
+
+## 0.17.0 (2026-12-11)
+
+- New `cubepath_managed_database_topic` and `cubepath_managed_database_acl` resources for Apache Kafka. A topic takes
+  `partitions` (they can grow, never shrink), `retention_ms`, `retention_bytes`, `cleanup_policy` and
+  `max_message_bytes`; a user can do nothing until it has an ACL rule.
+- `cubepath_managed_database`: the engines `clickhouse` and `kafka`; new `allowed_cidrs` attribute to limit the
+  networks that can connect (omit it to accept any address); versions are series such as `8.4` or `17` (see the
+  `versions` of the plans data source) and `replicas` is 1 (default) or 3.
+- `cubepath_managed_database`: the backup policy works again. The provider sent `backup_schedule_cron` and
+  `backup_enabled`, which the API refuses because backups are always on. Use `backup_hour_utc` (0 to 23) and
+  `backup_retention_days` (1 to 30, 1 to 25 for clickhouse and kafka). `backup_enabled` is now read only and `backup_schedule_cron` is gone.
+- `cubepath_managed_database_acl`: the `admin` role does not create, change or delete topics; the topic resource does.
+  A database holds at most 6000 topics.
+- `cubepath_managed_database_user`: `access_level` (read, write or admin) and `database_scope` for ClickHouse,
+  changeable in place.
+- `cubepath_managed_database_credentials`: new `endpoints` (every address with role, protocol, port and TLS),
+  `connection_options` and `read_host`. For Kafka, the endpoints include the Schema Registry and the new
+  `schema_registry_url` attribute has its URL (same username and password, HTTP Basic).
+- `cubepath_managed_database_plans`: new `versions` and `limits` per plan.
+- The managed database example uses versions and replicas the API accepts, and has ClickHouse and Kafka examples.
+
 ## 0.16.0 (2026-12-09)
 
 - `cubepath_dns_zone` and the `cubepath_dns_zones` data source: new read only `verification_txt_name` and

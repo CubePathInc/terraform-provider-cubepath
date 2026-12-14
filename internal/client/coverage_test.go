@@ -57,7 +57,7 @@ func TestManagedDatabaseUserPasswordIsOptional(t *testing.T) {
 		w.WriteHeader(http.StatusCreated)
 		_, _ = w.Write([]byte(`{"uuid":"u1","username":"app","password":"generated-secret","status":"pending"}`))
 	})
-	user, err := c.ManagedDatabases.CreateUser(context.Background(), "md1", "app", "")
+	user, err := c.ManagedDatabases.CreateUser(context.Background(), "md1", &CreateManagedDatabaseUserRequest{Username: "app"})
 	if err != nil || user.Password != "generated-secret" {
 		t.Fatalf("got %+v, %v", user, err)
 	}

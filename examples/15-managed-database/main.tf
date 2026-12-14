@@ -1,4 +1,7 @@
 # Example: Managed PostgreSQL with a database and an application user
+#
+# clickhouse.tf and kafka.tf show the same for ClickHouse and Apache Kafka. Plans and
+# versions come from the cubepath_managed_database_plans data source.
 
 terraform {
   required_providers {
@@ -25,13 +28,17 @@ resource "cubepath_managed_database" "main" {
   project_id = var.project_id
   name       = "app-db"
   engine     = "postgresql"
-  version    = "17.5.0"
-  plan_uuid  = data.cubepath_managed_database_plans.pg.plans[0].uuid # cheapest
-  replicas   = 2
-  protected  = true # set to false before destroying it
+  version    = data.cubepath_managed_database_plans.pg.plans[0].versions[0] # newest the plan offers
+  plan_uuid  = data.cubepath_managed_database_plans.pg.plans[0].uuid        # cheapest
+  replicas   = 3                                                            # 1, or 3 for high availability
+  protected  = true                                                         # set to false before destroying it
 
-  backup_schedule_cron  = "0 3 * * *"
+  # Backups are always on: choose the hour (UTC) and how long they are kept
+  backup_hour_utc       = 3
   backup_retention_days = 7
+
+  # Only these networks can connect. Remove it to accept any address.
+  allowed_cidrs = ["203.0.113.0/24"]
 
   # Only the parameters the platform allows; values are strings
   config = {
