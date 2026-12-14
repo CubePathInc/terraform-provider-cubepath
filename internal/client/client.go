@@ -167,6 +167,10 @@ const maxRateLimitWait = 30 * time.Second
 
 // doRequest performs an HTTP request with retry logic
 func (c *Client) doRequest(ctx context.Context, method, path string, body interface{}) (*http.Response, error) {
+	if err := validateRequestPath(path); err != nil {
+		return nil, err
+	}
+
 	var lastErr error
 	var nextWait time.Duration
 
