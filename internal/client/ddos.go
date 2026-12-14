@@ -8,7 +8,10 @@ import (
 )
 
 // DDoSProtectionProfile is the DDoS mitigation profile of an IP with Premium protection.
-// Levels are 0-10; default_action 0=FILTER 1=ACCEPT 2=DROP; the *_mode fields are
+// udp_validation_level is 0 (off), 1 (per-source UDP limit that only acts while the IP is under a
+// UDP attack) or 2 (strict, needs Always-On). UDPSrcPPS is the per-source limit (100-65534, 0 =
+// default); nil leaves the stored value as it is. UDPValidationLevel2Allowed is read only.
+// Other levels are 0-10; default_action 0=FILTER 1=ACCEPT 2=DROP; the *_mode fields are
 // 0=off 1=blacklist 2=whitelist.
 type DDoSProtectionProfile struct {
 	TCPValidationLevel    int  `json:"tcp_validation_level"`
@@ -39,6 +42,9 @@ type DDoSProtectionProfile struct {
 	SynFloodBlockSecs     int  `json:"syn_flood_block_secs"`
 	AlwaysOnMitigation    *int `json:"always_on_mitigation,omitempty"`
 	SymmetricRouting      *int `json:"symmetric_routing,omitempty"`
+	UDPSrcPPS             *int `json:"udp_src_pps,omitempty"`
+
+	UDPValidationLevel2Allowed bool `json:"udp_validation_level_2_allowed,omitempty"`
 }
 
 // DDoSProtectedIP is a single IP with Premium protection

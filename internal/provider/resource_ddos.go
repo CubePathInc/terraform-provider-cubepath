@@ -70,7 +70,11 @@ type ddosProfileField struct {
 var ddosProfileFields = []ddosProfileField{
 	{"tcp_validation_level", 1, 0, 10, "TCP validation level. Mutually exclusive with tcp_validation_sym_level."},
 	{"tcp_validation_sym_level", 0, 0, 10, "Symmetric TCP validation level. Needs symmetric_routing."},
-	{"udp_validation_level", 0, 0, 10, "UDP validation level."},
+	{"udp_validation_level", 0, 0, 10, "UDP validation level: 0 off; 1 limits the packets per second of each source IP, " +
+		"and only acts while the IP is under a UDP attack (above udp_threshold_pps); 2 is strict: it also learns " +
+		"the sources seen in normal time and, under attack, drops the first packets of sources it has not seen " +
+		"(accepted only with always_on_mitigation or a Premium Always-On plan; see udp_validation_level_2_allowed). " +
+		"Levels 1 and 2 need udp_threshold_pps above 0; 3 to 10 act as level 2."},
 	{"invalid_filter_level", 1, 0, 10, "Invalid packet filter level."},
 	{"fragmented_filter_level", 1, 0, 10, "Fragmented packet filter level."},
 	{"amplification_udp_level", 1, 0, 10, "UDP amplification filter level."},
@@ -161,6 +165,21 @@ func (r *ddosProfileResource) Schema(_ context.Context, _ resource.SchemaRequest
 			Validators:  []validator.Int64{Int64Between(f.min, f.max)},
 		}
 	}
+	attrs["udp_src_pps"] = schema.Int64Attribute{
+		Description: "Manual per-source UDP limit used by udp_validation_level 1 and 2, in packets per second per " +
+			"source IP: 100 to 65534 and not above udp_threshold_pps. Leave it out (or set 0) for the default: " +
+			"udp_threshold_pps / 4, with a minimum of 100. When it is not configured it is not sent and the stored " +
+			"value stays as it is; set 0 to go back to the default.",
+		Optional:      true,
+		Computed:      true,
+		Validators:    []validator.Int64{int64OrZeroOrBetween{min: 100, max: 65534}},
+		PlanModifiers: []planmodifier.Int64{keepStateInt64WhenUnset{}},
+	}
+	attrs["udp_validation_level_2_allowed"] = schema.BoolAttribute{
+		Description: "Whether udp_validation_level 2 can be set on this IP now (it needs always-on mitigation or a " +
+			"Premium Always-On plan). Read only.",
+		Computed: true,
+	}
 	resp.Schema = schema.Schema{
 		Description: "Manages the DDoS protection profile of an IP with Premium protection: filter levels, rate " +
 			"limits, geo, ASN and prefix list filtering, and always-on mitigation. Destroying it resets the IP to " +
@@ -198,6 +217,39 @@ func profileFromPlan(ctx context.Context, get func(context.Context, path.Path, i
 	return &profile, diags
 }
 
+// setUDPSrcPPSFromConfig sends udp_src_pps only when it is configured. Without it the API keeps
+// the stored value.
+func setUDPSrcPPSFromConfig(ctx context.Context, config tfsdk.Config, profile *client.DDoSProtectionProfile) diag.Diagnostics {
+	var v types.Int64
+	diags := config.GetAttribute(ctx, path.Root("udp_src_pps"), &v)
+	if diags.HasError() || v.IsNull() || v.IsUnknown() {
+		return diags
+	}
+	n := int(v.ValueInt64())
+	profile.UDPSrcPPS = &n
+	return diags
+}
+
+// refreshComputed reads the profile back after a write and stores the values the API decides:
+// udp_src_pps when it is not configured, and udp_validation_level_2_allowed.
+func (r *ddosProfileResource) refreshComputed(ctx context.Context, ip string, state *tfsdk.State, diags *diag.Diagnostics) {
+	current, err := r.client.DDoS.GetProfile(ctx, ip)
+	if err != nil {
+		diags.AddError("Error reading DDoS protection profile", err.Error())
+		return
+	}
+	var configured types.Int64
+	diags.Append(state.GetAttribute(ctx, path.Root("udp_src_pps"), &configured)...)
+	if configured.IsUnknown() || configured.IsNull() {
+		n := int64(0)
+		if current.UDPSrcPPS != nil {
+			n = int64(*current.UDPSrcPPS)
+		}
+		diags.Append(state.SetAttribute(ctx, path.Root("udp_src_pps"), n)...)
+	}
+	diags.Append(state.SetAttribute(ctx, path.Root("udp_validation_level_2_allowed"), current.UDPValidationLevel2Allowed)...)
+}
+
 func boolToInt(b bool) int {
 	if b {
 		return 1
@@ -217,6 +269,12 @@ func setProfileState(ctx context.Context, state *tfsdk.State, profile *client.DD
 		n, _ := values[f.name].Int64()
 		diags.Append(state.SetAttribute(ctx, path.Root(f.name), n)...)
 	}
+	srcPPS := int64(0)
+	if profile.UDPSrcPPS != nil {
+		srcPPS = int64(*profile.UDPSrcPPS)
+	}
+	diags.Append(state.SetAttribute(ctx, path.Root("udp_src_pps"), srcPPS)...)
+	diags.Append(state.SetAttribute(ctx, path.Root("udp_validation_level_2_allowed"), profile.UDPValidationLevel2Allowed)...)
 	alwaysOn := profile.AlwaysOnMitigation != nil && *profile.AlwaysOnMitigation == 1
 	symmetric := profile.SymmetricRouting != nil && *profile.SymmetricRouting == 1
 	diags.Append(state.SetAttribute(ctx, path.Root("always_on_mitigation"), alwaysOn)...)
@@ -270,6 +328,9 @@ func (r *ddosProfileResource) Create(ctx context.Context, req resource.CreateReq
 	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("ip_address"), &ip)...)
 	profile, d := profileFromPlan(ctx, req.Plan.GetAttribute)
 	resp.Diagnostics.Append(d...)
+	if profile != nil {
+		resp.Diagnostics.Append(setUDPSrcPPSFromConfig(ctx, req.Config, profile)...)
+	}
 	lists, d := getProfileLists(ctx, req.Plan.GetAttribute)
 	resp.Diagnostics.Append(d...)
 	if resp.Diagnostics.HasError() {
@@ -283,6 +344,7 @@ func (r *ddosProfileResource) Create(ctx context.Context, req resource.CreateReq
 	resp.State.Raw = req.Plan.Raw
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), ip.ValueString())...)
 	r.applyLists(ctx, ip.ValueString(), lists, nil, &resp.Diagnostics)
+	r.refreshComputed(ctx, ip.ValueString(), &resp.State, &resp.Diagnostics)
 }
 
 func (r *ddosProfileResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -353,6 +415,9 @@ func (r *ddosProfileResource) Update(ctx context.Context, req resource.UpdateReq
 	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("id"), &ip)...)
 	profile, d := profileFromPlan(ctx, req.Plan.GetAttribute)
 	resp.Diagnostics.Append(d...)
+	if profile != nil {
+		resp.Diagnostics.Append(setUDPSrcPPSFromConfig(ctx, req.Config, profile)...)
+	}
 	want, d := getProfileLists(ctx, req.Plan.GetAttribute)
 	resp.Diagnostics.Append(d...)
 	have, d := getProfileLists(ctx, req.State.GetAttribute)
@@ -368,6 +433,7 @@ func (r *ddosProfileResource) Update(ctx context.Context, req resource.UpdateReq
 	resp.State.Raw = req.Plan.Raw
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), ip.ValueString())...)
 	r.applyLists(ctx, ip.ValueString(), want, &have, &resp.Diagnostics)
+	r.refreshComputed(ctx, ip.ValueString(), &resp.State, &resp.Diagnostics)
 }
 
 func (r *ddosProfileResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -395,6 +461,7 @@ func (r *ddosProfileResource) Delete(ctx context.Context, req resource.DeleteReq
 		off := 0
 		profile.AlwaysOnMitigation, profile.SymmetricRouting = &off, &off
 		profile.TCPValidationSymLevel, profile.StatefulFirewallLevel = 0, 0
+		profile.UDPValidationLevel = 0 // level 2 is only accepted with always-on
 		if err := r.client.DDoS.PutProfile(ctx, addr, profile); err != nil {
 			resp.Diagnostics.AddError("Error disabling always-on mitigation", err.Error())
 			return
