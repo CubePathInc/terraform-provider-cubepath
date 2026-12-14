@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.21.1 (2026-12-14)
+
+- The provider refuses a request path that could reach another endpoint before sending it: the path must start with
+  a slash and must not hold `.` or `..` segments, a fragment, a backslash or control characters, written as they are
+  or percent-encoded, nor a literal space. An identifier with one of them in a resource or data source now fails with
+  an error instead of calling a different route.
+
 ## 0.21.0 (2026-12-14)
 
 - `cubepath_baremetal`: new optional `billing_period` (`monthly`, `quarterly`, `semiannually` or `yearly`; default
