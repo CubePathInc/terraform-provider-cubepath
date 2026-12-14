@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.20.0 (2026-12-14)
 
 - `cubepath_ddos_protection_profile`: new optional `udp_src_pps` (the per source UDP limit of
   `udp_validation_level` 1 and 2: 100 to 65534, not above `udp_threshold_pps`, 0 or not set for the default, a
