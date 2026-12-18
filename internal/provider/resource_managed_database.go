@@ -54,6 +54,8 @@ type managedDatabaseResourceModel struct {
 	BackupHourUTC       types.Int64    `tfsdk:"backup_hour_utc"`
 	BackupRetentionDays types.Int64    `tfsdk:"backup_retention_days"`
 	AllowedCIDRs        types.Set      `tfsdk:"allowed_cidrs"`
+	AllowedCIDRLists    types.Set      `tfsdk:"allowed_cidr_lists"`
+	AllowedCIDRsEff     types.Set      `tfsdk:"allowed_cidrs_effective"`
 	Config              types.Map      `tfsdk:"config"`
 	Protected           types.Bool     `tfsdk:"protected"`
 	Status              types.String   `tfsdk:"status"`
@@ -163,6 +165,22 @@ func (r *managedDatabaseResource) Schema(ctx context.Context, _ resource.SchemaR
 				ElementType: types.StringType,
 				Validators:  []validator.Set{SetSizeBetween(1, 32)},
 			},
+			"allowed_cidr_lists": schema.SetAttribute{
+				Description: "UUIDs of your Managed Lists of kind ip (at most 10) whose items are also allowed to " +
+					"connect. The networks that can connect are allowed_cidrs plus the items of these lists, at " +
+					"most 32 in total, and never none. Editing a list updates the database. If neither " +
+					"allowed_cidrs nor allowed_cidr_lists is set, the database accepts connections from any " +
+					"address. Can be changed in place.",
+				Optional:    true,
+				ElementType: types.StringType,
+				Validators:  []validator.Set{SetSizeBetween(1, 10)},
+			},
+			"allowed_cidrs_effective": schema.SetAttribute{
+				Description: "Networks the firewall applies: allowed_cidrs plus the items of allowed_cidr_lists. " +
+					"Null when any address can connect.",
+				Computed:    true,
+				ElementType: types.StringType,
+			},
 			"config": schema.MapAttribute{
 				Description: "Engine parameters to tune, as strings (for example max_connections = \"500\"). Only the " +
 					"parameters the platform allows can be set; some need a rolling restart. Removing a " +
@@ -261,6 +279,7 @@ func (r *managedDatabaseResource) Create(ctx context.Context, req resource.Creat
 		}
 	}
 	createReq.AllowedCIDRs = stringsFromSet(ctx, plan.AllowedCIDRs, &resp.Diagnostics)
+	createReq.AllowedCIDRLists = stringsFromSet(ctx, plan.AllowedCIDRLists, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -403,6 +422,15 @@ func (r *managedDatabaseResource) Update(ctx context.Context, req resource.Updat
 			updateReq.AllowedCIDRs = cidrs
 		} else {
 			updateReq.OpenToAnyAddress = true
+		}
+		changed = true
+	}
+	if !plan.AllowedCIDRLists.Equal(state.AllowedCIDRLists) {
+		lists := stringsFromSet(ctx, plan.AllowedCIDRLists, &resp.Diagnostics)
+		if len(lists) > 0 {
+			updateReq.AllowedCIDRLists = lists
+		} else {
+			updateReq.ClearAllowedCIDRLists = true
 		}
 		changed = true
 	}
@@ -667,6 +695,8 @@ func mapManagedDatabaseToState(state *managedDatabaseResourceModel, md *client.M
 		state.BackupHourUTC = types.Int64Null()
 	}
 	state.AllowedCIDRs = allowedCIDRsFromAPI(state.AllowedCIDRs, md.AllowedCIDRs)
+	state.AllowedCIDRLists = plainStringSet(md.AllowedCIDRLists)
+	state.AllowedCIDRsEff = plainStringSet(md.AllowedCIDRsEffective)
 	state.BackupRetentionDays = types.Int64Value(int64(md.BackupRetentionDays))
 	state.Protected = types.BoolValue(md.Protected)
 	state.BillingType = types.StringValue(md.BillingType)

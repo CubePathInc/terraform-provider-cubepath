@@ -25,7 +25,8 @@ Manages a CubePath Managed Database: MySQL, PostgreSQL, Valkey, ClickHouse or Ap
 
 ### Optional
 
-- `allowed_cidrs` (Set of String) Networks that can connect, as IPv4 or IPv6 CIDRs (at most 32; private, loopback, link-local and carrier-grade NAT ranges are refused). A single address is a /32 or /128. If omitted, the database accepts connections from any address. Can be changed in place; removing it opens the database again.
+- `allowed_cidr_lists` (Set of String) UUIDs of your Managed Lists of kind ip (at most 10) whose items are also allowed to connect. The networks that can connect are allowed_cidrs plus the items of these lists, at most 32 in total, and never none. Editing a list updates the database. If neither allowed_cidrs nor allowed_cidr_lists is set, the database accepts connections from any address. Can be changed in place.
+- `allowed_cidrs` (Set of String) Networks that can connect, as IPv4 or IPv6 CIDRs (at most 32; private, loopback, link-local and carrier-grade NAT ranges are refused). A single address is a /32 or /128. If omitted (and no allowed_cidr_lists), the database accepts connections from any address. Can be changed in place; removing it opens the database again unless it uses lists.
 - `backup_hour_utc` (Number) Hour of the day (UTC, 0 to 23) the daily full backup starts. If omitted, the platform chooses one.
 - `backup_retention_days` (Number) Days to keep each backup: 1 to 30 (1 to 25 for clickhouse and kafka). Defaults to 7.
 - `config` (Map of String) Engine parameters to tune, as strings (for example max_connections = "500"). Only the parameters the platform allows can be set; some need a rolling restart. Removing a parameter sets it back to the engine default. The API does not report the effective values, so changes made outside Terraform are not detected.
@@ -37,6 +38,7 @@ Manages a CubePath Managed Database: MySQL, PostgreSQL, Valkey, ClickHouse or Ap
 
 ### Read-Only
 
+- `allowed_cidrs_effective` (Set of String) Networks the firewall applies: allowed_cidrs plus the items of allowed_cidr_lists. Null when any address can connect.
 - `backup_enabled` (Boolean) Whether backups are on. They always are: the platform backs up every database daily.
 - `billing_type` (String) Billing type, inherited from the project.
 - `endpoint_host` (String) Public address to connect to.

@@ -59,8 +59,14 @@ type ManagedDatabase struct {
 	BackupHourUTC       *int                     `json:"backup_hour_utc"`
 	BillingType         string                   `json:"billing_type"`
 	Protected           bool                     `json:"protected"`
-	// AllowedCIDRs are the networks that can connect, as the API keeps them; nil means any address.
+	// AllowedCIDRs are the networks typed on the database, as the API keeps them (not the ones
+	// that come from its lists); nil means none were typed.
 	AllowedCIDRs []string `json:"allowed_cidrs"`
+	// AllowedCIDRLists are the uuids of the Managed Lists (kind ip) the database uses.
+	AllowedCIDRLists []string `json:"allowed_cidr_lists"`
+	// AllowedCIDRsEffective is what the firewall applies: typed networks plus list items; nil
+	// means any address can connect.
+	AllowedCIDRsEffective []string `json:"allowed_cidrs_effective"`
 }
 
 // ManagedDatabaseBackup is the backup policy sent when creating a managed database. Backups
@@ -80,8 +86,11 @@ type CreateManagedDatabaseRequest struct {
 	Replicas  *int                   `json:"replicas,omitempty"`
 	Topology  *string                `json:"topology,omitempty"`
 	Backup    *ManagedDatabaseBackup `json:"backup,omitempty"`
-	// AllowedCIDRs limits the networks that can connect; nil leaves the database open to any address.
+	// AllowedCIDRs limits the networks that can connect; with AllowedCIDRLists nil it leaves the
+	// database open to any address.
 	AllowedCIDRs []string `json:"allowed_cidrs,omitempty"`
+	// AllowedCIDRLists are uuids of Managed Lists (kind ip) whose items are also allowed.
+	AllowedCIDRLists []string `json:"allowed_cidr_lists,omitempty"`
 }
 
 // ManagedDatabaseBackupUpdate changes the backup policy. Nil fields are left as they are.
@@ -94,14 +103,19 @@ type ManagedDatabaseBackupUpdate struct {
 // UpdateManagedDatabaseRequest changes name, label, backup policy or allowed networks. Nil
 // fields are left as they are.
 //
-// AllowedCIDRs replaces the list of networks (the API refuses an empty list); to open the
-// database to any address again set OpenToAnyAddress, which sends an explicit null.
+// AllowedCIDRs replaces the typed networks (the API refuses an empty list); OpenToAnyAddress
+// sends an explicit null that clears them. AllowedCIDRLists replaces the lists used and
+// ClearAllowedCIDRLists clears them. The database is open to any address only when both parts
+// end up empty.
 type UpdateManagedDatabaseRequest struct {
 	Name             *string                      `json:"name,omitempty"`
 	Label            *string                      `json:"label,omitempty"`
 	Backup           *ManagedDatabaseBackupUpdate `json:"backup,omitempty"`
 	AllowedCIDRs     []string                     `json:"-"`
 	OpenToAnyAddress bool                         `json:"-"`
+
+	AllowedCIDRLists      []string `json:"-"`
+	ClearAllowedCIDRLists bool     `json:"-"`
 }
 
 // MarshalJSON writes allowed_cidrs only when it is set, and an explicit null for OpenToAnyAddress.
@@ -120,6 +134,11 @@ func (r UpdateManagedDatabaseRequest) MarshalJSON() ([]byte, error) {
 		body["allowed_cidrs"] = r.AllowedCIDRs
 	} else if r.OpenToAnyAddress {
 		body["allowed_cidrs"] = nil
+	}
+	if len(r.AllowedCIDRLists) > 0 {
+		body["allowed_cidr_lists"] = r.AllowedCIDRLists
+	} else if r.ClearAllowedCIDRLists {
+		body["allowed_cidr_lists"] = nil
 	}
 	return json.Marshal(body)
 }

@@ -40,6 +40,10 @@ resource "cubepath_managed_database" "main" {
   # Only these networks can connect. Remove it to accept any address.
   allowed_cidrs = ["203.0.113.0/24"]
 
+  # Optionally also allow the items of your Managed Lists of kind ip (UUIDs, at most 10).
+  # Editing a list updates the database. Needs the account's lists to exist already.
+  # allowed_cidr_lists = ["00000000-0000-0000-0000-000000000000"]
+
   # Only the parameters the platform allows; values are strings
   config = {
     work_mem          = "8192"

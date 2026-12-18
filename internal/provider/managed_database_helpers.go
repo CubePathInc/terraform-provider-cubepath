@@ -122,6 +122,14 @@ func allowedCIDRsFromAPI(prior types.Set, api []string) types.Set {
 	return stringSetValue(api)
 }
 
+// plainStringSet maps a list of strings of the API to a set; no values is null.
+func plainStringSet(values []string) types.Set {
+	if len(values) == 0 {
+		return types.SetNull(types.StringType)
+	}
+	return stringSetValue(values)
+}
+
 // stringSetValue builds a set of strings.
 func stringSetValue(values []string) types.Set {
 	elems := make([]attr.Value, len(values))

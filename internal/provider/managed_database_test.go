@@ -316,6 +316,45 @@ func TestManagedDatabaseStateMappingNewFields(t *testing.T) {
 	}
 }
 
+func TestManagedDatabaseStateMappingLists(t *testing.T) {
+	var state managedDatabaseResourceModel
+	state.Config = types.MapNull(types.StringType)
+	mapManagedDatabaseToState(&state, &client.ManagedDatabase{
+		UUID: "md1", Engine: "mysql", AllowedCIDRs: []string{"203.0.113.0/24"},
+		AllowedCIDRLists:      []string{"l1", "l2"},
+		AllowedCIDRsEffective: []string{"198.51.100.0/24", "203.0.113.0/24"},
+	})
+	if !state.AllowedCIDRLists.Equal(stringSetValue([]string{"l1", "l2"})) {
+		t.Errorf("allowed_cidr_lists got %v", state.AllowedCIDRLists)
+	}
+	if !state.AllowedCIDRsEff.Equal(stringSetValue([]string{"198.51.100.0/24", "203.0.113.0/24"})) {
+		t.Errorf("allowed_cidrs_effective got %v", state.AllowedCIDRsEff)
+	}
+	mapManagedDatabaseToState(&state, &client.ManagedDatabase{UUID: "md1", Engine: "mysql", AllowedCIDRLists: []string{}})
+	if !state.AllowedCIDRLists.IsNull() || !state.AllowedCIDRsEff.IsNull() {
+		t.Errorf("an open database has no lists and no effective set: %+v", state)
+	}
+}
+
+func TestUpdateRequestSendsListsAndNulls(t *testing.T) {
+	cases := []struct {
+		name string
+		req  client.UpdateManagedDatabaseRequest
+		want string
+	}{
+		{"lists", client.UpdateManagedDatabaseRequest{AllowedCIDRLists: []string{"l1"}}, `{"allowed_cidr_lists":["l1"]}`},
+		{"clear lists", client.UpdateManagedDatabaseRequest{ClearAllowedCIDRLists: true}, `{"allowed_cidr_lists":null}`},
+		{"clear typed only", client.UpdateManagedDatabaseRequest{OpenToAnyAddress: true, AllowedCIDRLists: []string{"l1"}}, `{"allowed_cidr_lists":["l1"],"allowed_cidrs":null}`},
+		{"untouched", client.UpdateManagedDatabaseRequest{}, `{}`},
+	}
+	for _, c := range cases {
+		b, err := json.Marshal(c.req)
+		if err != nil || string(b) != c.want {
+			t.Errorf("%s: got %s (%v), want %s", c.name, b, err, c.want)
+		}
+	}
+}
+
 func TestManagedDatabaseValidators(t *testing.T) {
 	ctx := context.Background()
 	// replicas: only 1 or 3 exist

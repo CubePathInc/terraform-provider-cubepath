@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `cubepath_managed_database`: new optional `allowed_cidr_lists` (set of Managed List UUIDs of kind `ip`, at most 10)
+  and read-only `allowed_cidrs_effective` (what the firewall applies: `allowed_cidrs` plus the items of the lists).
+  `allowed_cidrs` now holds only the networks you typed. The lists can be changed in place; editing a list updates the
+  databases that use it. Needs the API with Managed Lists as allowed networks.
+
 ## 0.22.0 (2026-12-15)
 
 - `cubepath_object_storage_usage` reads from the public GraphQL API (`objectStorageUsage`, `POST /graphql`) instead
