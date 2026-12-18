@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.23.0 (2026-12-18)
 
 - `cubepath_managed_database`: new optional `allowed_cidr_lists` (set of Managed List UUIDs of kind `ip`, at most 10)
   and read-only `allowed_cidrs_effective` (what the firewall applies: `allowed_cidrs` plus the items of the lists).
