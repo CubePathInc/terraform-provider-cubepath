@@ -2,7 +2,9 @@ package provider
 
 import (
 	"context"
+	"net/url"
 	"sort"
+	"strings"
 
 	"github.com/cubepath/terraform-provider-cubepath/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -41,12 +43,91 @@ type alertChannelResource struct {
 }
 
 type alertChannelModel struct {
-	ID         types.String `tfsdk:"id"`
-	Name       types.String `tfsdk:"name"`
-	Type       types.String `tfsdk:"type"`
-	WebhookURL types.String `tfsdk:"webhook_url"`
-	Enabled    types.Bool   `tfsdk:"enabled"`
-	Email      types.String `tfsdk:"email"`
+	ID            types.String `tfsdk:"id"`
+	Name          types.String `tfsdk:"name"`
+	Type          types.String `tfsdk:"type"`
+	WebhookURL    types.String `tfsdk:"webhook_url"`
+	RoutingKey    types.String `tfsdk:"routing_key"`
+	BotToken      types.String `tfsdk:"bot_token"`
+	AuthToken     types.String `tfsdk:"auth_token"`
+	ChatID        types.String `tfsdk:"chat_id"`
+	Region        types.String `tfsdk:"region"`
+	Severity      types.String `tfsdk:"severity"`
+	Lang          types.String `tfsdk:"lang"`
+	SigningSecret types.String `tfsdk:"signing_secret"`
+	Enabled       types.Bool   `tfsdk:"enabled"`
+	Email         types.String `tfsdk:"email"`
+}
+
+// alertChannelFields lists the attributes that travel in the API's config, in a stable order.
+// Secret ones come back masked from the API and are kept from the configuration.
+var alertChannelFields = []struct {
+	name   string
+	secret bool
+	// apiDefault is what the API stores when the field is left out; reading it back must not
+	// show a difference with an unset attribute.
+	apiDefault string
+}{
+	{name: "webhook_url", secret: true},
+	{name: "routing_key", secret: true},
+	{name: "bot_token", secret: true},
+	{name: "auth_token", secret: true},
+	{name: "chat_id"},
+	{name: "region", apiDefault: "us"},
+	{name: "severity", apiDefault: "auto"},
+	{name: "lang"},
+}
+
+// alertChannelTypeSpec says which config attributes a channel type takes: the required ones and the optional ones.
+type alertChannelTypeSpec struct {
+	required []string
+	optional []string
+}
+
+// alertChannelTypes mirrors the channel type registry of the API (GET /triggers/notificators/types).
+// The API validates the values; the provider only checks which attributes make sense for the type.
+var alertChannelTypes = map[string]alertChannelTypeSpec{
+	"email":          {},
+	"slack":          {required: []string{"webhook_url"}},
+	"discord":        {required: []string{"webhook_url"}},
+	"pagerduty":      {required: []string{"routing_key"}, optional: []string{"region", "severity", "lang"}},
+	"squadcast":      {required: []string{"webhook_url"}, optional: []string{"severity", "lang"}},
+	"betterstack":    {required: []string{"webhook_url"}, optional: []string{"severity", "lang"}},
+	"signed_webhook": {required: []string{"webhook_url"}, optional: []string{"auth_token", "severity", "lang"}},
+	"teams":          {required: []string{"webhook_url"}, optional: []string{"lang"}},
+	"telegram":       {required: []string{"bot_token", "chat_id"}, optional: []string{"lang"}},
+}
+
+func alertChannelTypeIDs() []string {
+	ids := make([]string, 0, len(alertChannelTypes))
+	for id := range alertChannelTypes {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	return ids
+}
+
+// field returns the model attribute behind a config key.
+func (m *alertChannelModel) field(name string) *types.String {
+	switch name {
+	case "webhook_url":
+		return &m.WebhookURL
+	case "routing_key":
+		return &m.RoutingKey
+	case "bot_token":
+		return &m.BotToken
+	case "auth_token":
+		return &m.AuthToken
+	case "chat_id":
+		return &m.ChatID
+	case "region":
+		return &m.Region
+	case "severity":
+		return &m.Severity
+	case "lang":
+		return &m.Lang
+	}
+	return nil
 }
 
 func (r *alertChannelResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -55,10 +136,14 @@ func (r *alertChannelResource) Metadata(_ context.Context, req resource.Metadata
 
 func (r *alertChannelResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages a Cloud Alerts notification channel: a Slack or Discord webhook, or the email of the " +
-			"account that creates it. Alert rules send their notifications to channels. The API never returns " +
-			"a webhook URL after it is set, so changes made outside Terraform to it are not detected. " +
-			"Import with the channel ID (webhook_url imports empty).",
+		Description: "Manages a Cloud Alerts notification channel: email (the account that creates it), Slack, " +
+			"Discord, Microsoft Teams, Telegram, a signed webhook, or an on-call service (PagerDuty, Squadcast, " +
+			"Better Stack). Alert rules send their notifications to channels. Each type takes its own " +
+			"attributes: webhook_url (slack, discord, squadcast, betterstack, signed_webhook, teams), " +
+			"routing_key (pagerduty), bot_token and chat_id (telegram). The API never returns a secret after it is " +
+			"set, only a masked tail, so the provider keeps the value from the configuration and shows a " +
+			"difference when the masked tail changed outside Terraform. Import with the channel ID " +
+			"(secrets import empty; the first apply sends them again).",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:   "The ID of the channel.",
@@ -70,16 +155,64 @@ func (r *alertChannelResource) Schema(_ context.Context, _ resource.SchemaReques
 				Required:    true,
 			},
 			"type": schema.StringAttribute{
-				Description:   "Channel type: slack, discord or email. Changing it forces a new channel.",
+				Description: "Channel type: email, slack, discord, teams, telegram, pagerduty, squadcast, " +
+					"betterstack or signed_webhook. Changing it forces a new channel.",
 				Required:      true,
-				Validators:    []validator.String{StringOneOf("slack", "discord", "email")},
+				Validators:    []validator.String{StringOneOf(alertChannelTypeIDs()...)},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"webhook_url": schema.StringAttribute{
-				Description: "Incoming webhook URL, required for slack (https://hooks.slack.com/services/...) and " +
-					"discord (https://discord.com/api/webhooks/...). Must not be set for email.",
+				Description: "Incoming webhook URL, required for slack (https://hooks.slack.com/services/...), " +
+					"discord (https://discord.com/api/webhooks/...), squadcast, betterstack, signed_webhook and teams. " +
+					"Must not be set for the other types.",
 				Optional:  true,
 				Sensitive: true,
+			},
+			"routing_key": schema.StringAttribute{
+				Description: "PagerDuty Events API v2 integration (routing) key: 32 letters and numbers. " +
+					"Required for pagerduty; must not be set for the other types.",
+				Optional:  true,
+				Sensitive: true,
+			},
+			"bot_token": schema.StringAttribute{
+				Description: "Telegram bot token (123456:ABC...). Required for telegram; must not be set for the other types.",
+				Optional:    true,
+				Sensitive:   true,
+			},
+			"auth_token": schema.StringAttribute{
+				Description: "Optional token sent as a Bearer Authorization header to a signed_webhook URL. " +
+					"Must not be set for the other types.",
+				Optional:  true,
+				Sensitive: true,
+			},
+			"chat_id": schema.StringAttribute{
+				Description: "Telegram chat: a number (-1001234567890) or @channelname. Required for telegram; " +
+					"must not be set for the other types.",
+				Optional: true,
+			},
+			"region": schema.StringAttribute{
+				Description: "PagerDuty service region: us (default) or eu. Only for pagerduty.",
+				Optional:    true,
+				Validators:  []validator.String{StringOneOf("us", "eu")},
+			},
+			"severity": schema.StringAttribute{
+				Description: "Severity the channel sends: auto (default, the severity of the alert rule), critical, " +
+					"error, warning or info. For pagerduty, squadcast, betterstack and signed_webhook.",
+				Optional:   true,
+				Validators: []validator.String{StringOneOf("auto", "critical", "error", "warning", "info")},
+			},
+			"lang": schema.StringAttribute{
+				Description: "Language of the messages: en or es. Not for email, slack and discord.",
+				Optional:    true,
+				Validators:  []validator.String{StringOneOf("en", "es")},
+			},
+			"signing_secret": schema.StringAttribute{
+				Description: "Signing secret (whsec_...) of a signed_webhook channel, used to verify the " +
+					"Standard Webhooks signature of each delivery. The API creates it and shows it once, when the " +
+					"channel is created: it stays in the state and is empty for an imported channel.",
+				Computed:      true,
+				Sensitive:     true,
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"enabled": schema.BoolAttribute{
 				Description: "Whether the channel is enabled. Defaults to true.",
@@ -105,21 +238,69 @@ func (r *alertChannelResource) Configure(_ context.Context, req resource.Configu
 func (r *alertChannelResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
 	var cfg alertChannelModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &cfg)...)
-	if resp.Diagnostics.HasError() || cfg.Type.IsUnknown() || cfg.WebhookURL.IsUnknown() {
+	if resp.Diagnostics.HasError() || cfg.Type.IsUnknown() || cfg.Type.IsNull() {
 		return
 	}
-	switch cfg.Type.ValueString() {
-	case "email":
-		if !cfg.WebhookURL.IsNull() {
-			resp.Diagnostics.AddAttributeError(path.Root("webhook_url"), "webhook_url not allowed",
-				"Email channels send to the account email; remove webhook_url.")
-		}
-	case "slack", "discord":
-		if cfg.WebhookURL.IsNull() {
-			resp.Diagnostics.AddAttributeError(path.Root("webhook_url"), "Missing webhook_url",
-				"Slack and Discord channels need a webhook_url.")
+	channelType := cfg.Type.ValueString()
+	spec, ok := alertChannelTypes[channelType]
+	if !ok {
+		return // StringOneOf reports it
+	}
+	wanted := map[string]bool{}
+	for _, name := range spec.required {
+		wanted[name] = true
+	}
+	for _, name := range spec.optional {
+		wanted[name] = true
+	}
+	for _, f := range alertChannelFields {
+		value := cfg.field(f.name)
+		if !wanted[f.name] && !value.IsNull() && !value.IsUnknown() {
+			resp.Diagnostics.AddAttributeError(path.Root(f.name), f.name+" not allowed",
+				"Channels of type "+channelType+" do not take "+f.name+"; remove it.")
 		}
 	}
+	for _, name := range spec.required {
+		if cfg.field(name).IsNull() {
+			resp.Diagnostics.AddAttributeError(path.Root(name), "Missing "+name,
+				"Channels of type "+channelType+" need "+name+".")
+		}
+	}
+}
+
+// channelConfig is the config the API receives for a new channel: every attribute that is set.
+func channelConfig(plan *alertChannelModel) map[string]string {
+	cfg := map[string]string{}
+	for _, f := range alertChannelFields {
+		if v := knownString(*plan.field(f.name)); v != nil {
+			cfg[f.name] = *v
+		}
+	}
+	if len(cfg) == 0 {
+		return nil
+	}
+	return cfg
+}
+
+// channelConfigChanges is the config of an update: the attributes that changed. One that was
+// removed goes as an empty text, which clears it (the API puts a default back where there is one).
+func channelConfigChanges(plan, state *alertChannelModel) map[string]string {
+	cfg := map[string]string{}
+	for _, f := range alertChannelFields {
+		p, s := *plan.field(f.name), *state.field(f.name)
+		if p.Equal(s) || p.IsUnknown() {
+			continue
+		}
+		if p.IsNull() {
+			cfg[f.name] = ""
+		} else {
+			cfg[f.name] = p.ValueString()
+		}
+	}
+	if len(cfg) == 0 {
+		return nil
+	}
+	return cfg
 }
 
 func (r *alertChannelResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -133,10 +314,8 @@ func (r *alertChannelResource) Create(ctx context.Context, req resource.CreateRe
 	createReq := &client.CreateAlertChannelRequest{
 		Name:    plan.Name.ValueString(),
 		Type:    plan.Type.ValueString(),
+		Config:  channelConfig(&plan),
 		Enabled: &enabled,
-	}
-	if url := knownString(plan.WebhookURL); url != nil {
-		createReq.Config = map[string]string{"webhook_url": *url}
 	}
 
 	ch, err := r.client.Alerts.CreateChannel(ctx, createReq)
@@ -144,7 +323,7 @@ func (r *alertChannelResource) Create(ctx context.Context, req resource.CreateRe
 		resp.Diagnostics.AddError("Error creating alert channel", err.Error())
 		return
 	}
-	mapAlertChannel(&plan, ch)
+	mapAlertChannel(&plan, ch, false)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
@@ -164,7 +343,7 @@ func (r *alertChannelResource) Read(ctx context.Context, req resource.ReadReques
 		resp.Diagnostics.AddError("Error reading alert channel", err.Error())
 		return
 	}
-	mapAlertChannel(&state, ch)
+	mapAlertChannel(&state, ch, true)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -176,15 +355,12 @@ func (r *alertChannelResource) Update(ctx context.Context, req resource.UpdateRe
 		return
 	}
 
-	updateReq := &client.UpdateAlertChannelRequest{}
+	updateReq := &client.UpdateAlertChannelRequest{Config: channelConfigChanges(&plan, &state)}
 	if !plan.Name.Equal(state.Name) {
 		updateReq.Name = knownString(plan.Name)
 	}
 	if !plan.Enabled.Equal(state.Enabled) {
 		updateReq.Enabled = knownBool(plan.Enabled)
-	}
-	if url := knownString(plan.WebhookURL); url != nil && !plan.WebhookURL.Equal(state.WebhookURL) {
-		updateReq.Config = map[string]string{"webhook_url": *url}
 	}
 
 	ch, err := r.client.Alerts.UpdateChannel(ctx, state.ID.ValueString(), updateReq)
@@ -192,7 +368,7 @@ func (r *alertChannelResource) Update(ctx context.Context, req resource.UpdateRe
 		resp.Diagnostics.AddError("Error updating alert channel", err.Error())
 		return
 	}
-	mapAlertChannel(&plan, ch)
+	mapAlertChannel(&plan, ch, false)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
@@ -211,9 +387,34 @@ func (r *alertChannelResource) ImportState(ctx context.Context, req resource.Imp
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
 
-// mapAlertChannel copies the API view into state. The webhook URL is kept from the
-// configuration: reads return it masked.
-func mapAlertChannel(state *alertChannelModel, ch *client.AlertChannel) {
+// maskAlertSecret gives the masked form the API shows for a stored secret: a URL keeps scheme and host and
+// the last 4 characters (https://host/***abcd); any other secret is **** plus the last 4 characters from 16
+// characters up, and ******** below.
+func maskAlertSecret(name, value string) string {
+	runes := []rune(value)
+	if name == "webhook_url" {
+		u, err := url.Parse(value)
+		if err != nil || u.Scheme == "" || u.Host == "" {
+			return "***"
+		}
+		tail := ""
+		if len(runes) > 4 {
+			tail = string(runes[len(runes)-4:])
+		}
+		return u.Scheme + "://" + u.Host + "/***" + tail
+	}
+	if len(runes) >= 16 {
+		return "****" + string(runes[len(runes)-4:])
+	}
+	return "********"
+}
+
+// mapAlertChannel copies the API view into state. Secrets come back masked, so the value of the
+// configuration stays in state. On a read (detectDrift) a secret whose masked form is not the one the
+// API shows was changed outside Terraform: the state takes the masked text, which makes the next plan
+// send the configured value again. The public attributes come from the API, except when the API shows
+// the value it uses for an attribute that was left out.
+func mapAlertChannel(state *alertChannelModel, ch *client.AlertChannel, detectDrift bool) {
 	state.ID = types.StringValue(ch.ID)
 	state.Name = types.StringValue(ch.Name)
 	state.Type = types.StringValue(ch.Type)
@@ -222,6 +423,38 @@ func mapAlertChannel(state *alertChannelModel, ch *client.AlertChannel) {
 		state.Email = types.StringValue(email)
 	} else {
 		state.Email = types.StringNull()
+	}
+
+	for _, f := range alertChannelFields {
+		attr := state.field(f.name)
+		shown, present := ch.Config[f.name]
+		if f.secret {
+			switch {
+			case attr.IsNull() || attr.IsUnknown():
+				*attr = types.StringNull()
+			case detectDrift && !present:
+				*attr = types.StringNull()
+			case detectDrift && shown != maskAlertSecret(f.name, strings.TrimSpace(attr.ValueString())):
+				*attr = types.StringValue(shown)
+			}
+			continue
+		}
+		switch {
+		case !present || shown == "":
+			*attr = types.StringNull()
+		case (attr.IsNull() || attr.IsUnknown()) && shown == f.apiDefault:
+			*attr = types.StringNull()
+		default:
+			*attr = types.StringValue(shown)
+		}
+	}
+
+	// The signing secret is shown once, in the response that creates the channel.
+	switch {
+	case ch.SigningSecret != nil && *ch.SigningSecret != "":
+		state.SigningSecret = types.StringValue(*ch.SigningSecret)
+	case state.SigningSecret.IsUnknown():
+		state.SigningSecret = types.StringNull()
 	}
 }
 

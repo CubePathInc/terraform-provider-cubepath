@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- `cubepath_alert_channel`: new channel types `teams`, `telegram`, `pagerduty`, `squadcast`, `betterstack` and
+  `signed_webhook` (the type list is now email, slack, discord and these six). New optional attributes: `routing_key`
+  (pagerduty), `bot_token` and `chat_id` (telegram), `auth_token` (signed_webhook), `region` (pagerduty), `severity`
+  (pagerduty, squadcast, betterstack, signed_webhook) and `lang`; `webhook_url` now also serves squadcast, betterstack,
+  signed_webhook and teams. `routing_key`, `bot_token`, `auth_token` and `webhook_url` are `Sensitive`. The plan fails
+  early when an attribute does not belong to the type or a required one is missing.
+- `cubepath_alert_channel.signing_secret` (new, computed, `Sensitive`): the `whsec_` secret of a `signed_webhook`
+  channel. The API shows it once, when the channel is created, so it is kept in the state and is empty after an import.
+- The API shows channel secrets masked. A read now compares the masked tail with the one of the configured value: a
+  secret changed outside Terraform shows as a difference and the next apply sends it again. Leaving `region` or
+  `severity` out and reading the API default back is not a difference.
+
 ## 0.23.0 (2026-12-18)
 
 - `cubepath_managed_database`: new optional `allowed_cidr_lists` (set of Managed List UUIDs of kind `ip`, at most 10)

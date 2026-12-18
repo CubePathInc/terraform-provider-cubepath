@@ -6,14 +6,18 @@ import (
 	"strconv"
 )
 
-// AlertChannel is a notification channel of Cloud Alerts (Slack, Discord or email).
-// Read endpoints return webhook URLs masked.
+// AlertChannel is a notification channel of Cloud Alerts: email, Slack, Discord, Teams, Telegram,
+// a signed webhook or an on-call service (PagerDuty, Squadcast, Better Stack). The API returns the
+// secrets of Config masked (https://host/***abcd for URLs, ****abcd for keys and tokens).
 type AlertChannel struct {
 	ID      string            `json:"id"`
 	Name    string            `json:"name"`
 	Type    string            `json:"type"`
 	Config  map[string]string `json:"config"`
 	Enabled bool              `json:"enabled"`
+	// SigningSecret is the whsec_ secret of a signed_webhook channel; the API sends it once, in
+	// the response that creates the channel.
+	SigningSecret *string `json:"signing_secret,omitempty"`
 }
 
 // CreateAlertChannelRequest creates a notification channel

@@ -1,4 +1,4 @@
-# Example: Cloud Alerts on a VPS, sent to email and Slack
+# Example: Cloud Alerts on a VPS, sent to email, Slack and PagerDuty
 
 terraform {
   required_providers {
@@ -36,6 +36,20 @@ resource "cubepath_alert_channel" "slack" {
   webhook_url = var.slack_webhook_url
 }
 
+# On-call channels (PagerDuty, Squadcast, Better Stack), a signed webhook, Teams and Telegram
+# are created the same way: see the cubepath_alert_channel resource page.
+variable "pagerduty_routing_key" {
+  type      = string
+  sensitive = true
+}
+
+resource "cubepath_alert_channel" "pagerduty" {
+  name        = "oncall-pagerduty"
+  type        = "pagerduty"
+  routing_key = var.pagerduty_routing_key
+  severity    = "critical"
+}
+
 resource "cubepath_alert_rule" "cpu" {
   project_id       = var.project_id
   name             = "web cpu high"
@@ -45,7 +59,7 @@ resource "cubepath_alert_rule" "cpu" {
   operator         = "gt"
   threshold        = 85
   duration_seconds = 300
-  channel_ids      = [cubepath_alert_channel.email.id, cubepath_alert_channel.slack.id]
+  channel_ids      = [cubepath_alert_channel.email.id, cubepath_alert_channel.slack.id, cubepath_alert_channel.pagerduty.id]
 }
 
 resource "cubepath_alert_rule" "disk" {
