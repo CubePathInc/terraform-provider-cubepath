@@ -3,12 +3,12 @@
 page_title: "cubepath_alert_channel Resource - cubepath"
 subcategory: ""
 description: |-
-  Manages a Cloud Alerts notification channel: email (the account that creates it), Slack, Discord, Microsoft Teams, Telegram, a signed webhook, or an on-call service (PagerDuty, Squadcast, Better Stack). Alert rules send their notifications to channels. Each type takes its own attributes: webhook_url (slack, discord, squadcast, betterstack, signed_webhook, teams), routing_key (pagerduty), bot_token and chat_id (telegram). The API never returns a secret after it is set, only a masked tail, so the provider keeps the value from the configuration and shows a difference when the masked tail changed outside Terraform. Import with the channel ID (secrets import empty; the first apply sends them again).
+  Manages a Cloud Alerts notification channel: email (the account that creates it), Slack, Discord, Microsoft Teams, Telegram, a signed webhook, or an on-call service (PagerDuty, Squadcast). Alert rules send their notifications to channels. Each type takes its own attributes: webhook_url (slack, discord, squadcast, signed_webhook, teams), routing_key (pagerduty), bot_token and chat_id (telegram). The API never returns a secret after it is set, only a masked tail, so the provider keeps the value from the configuration and shows a difference when the masked tail changed outside Terraform. Import with the channel ID (secrets import empty; the first apply sends them again).
 ---
 
 # cubepath_alert_channel (Resource)
 
-Manages a Cloud Alerts notification channel: email (the account that creates it), Slack, Discord, Microsoft Teams, Telegram, a signed webhook, or an on-call service (PagerDuty, Squadcast, Better Stack). Alert rules send their notifications to channels. Each type takes its own attributes: webhook_url (slack, discord, squadcast, betterstack, signed_webhook, teams), routing_key (pagerduty), bot_token and chat_id (telegram). The API never returns a secret after it is set, only a masked tail, so the provider keeps the value from the configuration and shows a difference when the masked tail changed outside Terraform. Import with the channel ID (secrets import empty; the first apply sends them again).
+Manages a Cloud Alerts notification channel: email (the account that creates it), Slack, Discord, Microsoft Teams, Telegram, a signed webhook, or an on-call service (PagerDuty, Squadcast). Alert rules send their notifications to channels. Each type takes its own attributes: webhook_url (slack, discord, squadcast, signed_webhook, teams), routing_key (pagerduty), bot_token and chat_id (telegram). The API never returns a secret after it is set, only a masked tail, so the provider keeps the value from the configuration and shows a difference when the masked tail changed outside Terraform. Import with the channel ID (secrets import empty; the first apply sends them again).
 
 ## Example Usage
 
@@ -38,12 +38,6 @@ resource "cubepath_alert_channel" "squadcast" {
   name        = "oncall-squadcast"
   type        = "squadcast"
   webhook_url = var.squadcast_webhook_url
-}
-
-resource "cubepath_alert_channel" "betterstack" {
-  name        = "oncall-betterstack"
-  type        = "betterstack"
-  webhook_url = var.betterstack_webhook_url
 }
 
 # Signed webhook (Standard Webhooks). The API creates the signing secret and shows it once.
@@ -81,7 +75,7 @@ resource "cubepath_alert_channel" "telegram" {
 ### Required
 
 - `name` (String) Name, unique in the organization: up to 64 letters, numbers, spaces and hyphens.
-- `type` (String) Channel type: email, slack, discord, teams, telegram, pagerduty, squadcast, betterstack or signed_webhook. Changing it forces a new channel.
+- `type` (String) Channel type: email, slack, discord, teams, telegram, pagerduty, squadcast or signed_webhook. Changing it forces a new channel.
 
 ### Optional
 
@@ -92,8 +86,8 @@ resource "cubepath_alert_channel" "telegram" {
 - `lang` (String) Language of the messages: en or es. Not for email, slack and discord.
 - `region` (String) PagerDuty service region: us (default) or eu. Only for pagerduty.
 - `routing_key` (String, Sensitive) PagerDuty Events API v2 integration (routing) key: 32 letters and numbers. Required for pagerduty; must not be set for the other types.
-- `severity` (String) Severity the channel sends: auto (default, the severity of the alert rule), critical, error, warning or info. For pagerduty, squadcast, betterstack and signed_webhook.
-- `webhook_url` (String, Sensitive) Incoming webhook URL, required for slack (https://hooks.slack.com/services/...), discord (https://discord.com/api/webhooks/...), squadcast, betterstack, signed_webhook and teams. Must not be set for the other types.
+- `severity` (String) Severity the channel sends: auto (default, the severity of the alert rule), critical, error, warning or info. For pagerduty, squadcast and signed_webhook.
+- `webhook_url` (String, Sensitive) Incoming webhook URL, required for slack (https://hooks.slack.com/services/...), discord (https://discord.com/api/webhooks/...), squadcast, signed_webhook and teams. Must not be set for the other types.
 
 ### Read-Only
 

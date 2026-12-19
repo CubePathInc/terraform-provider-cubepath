@@ -7,7 +7,7 @@ import (
 )
 
 // AlertChannel is a notification channel of Cloud Alerts: email, Slack, Discord, Teams, Telegram,
-// a signed webhook or an on-call service (PagerDuty, Squadcast, Better Stack). The API returns the
+// a signed webhook or an on-call service (PagerDuty, Squadcast). The API returns the
 // secrets of Config masked (https://host/***abcd for URLs, ****abcd for keys and tokens).
 type AlertChannel struct {
 	ID      string            `json:"id"`

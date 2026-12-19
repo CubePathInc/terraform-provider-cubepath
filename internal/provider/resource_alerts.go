@@ -92,7 +92,6 @@ var alertChannelTypes = map[string]alertChannelTypeSpec{
 	"discord":        {required: []string{"webhook_url"}},
 	"pagerduty":      {required: []string{"routing_key"}, optional: []string{"region", "severity", "lang"}},
 	"squadcast":      {required: []string{"webhook_url"}, optional: []string{"severity", "lang"}},
-	"betterstack":    {required: []string{"webhook_url"}, optional: []string{"severity", "lang"}},
 	"signed_webhook": {required: []string{"webhook_url"}, optional: []string{"auth_token", "severity", "lang"}},
 	"teams":          {required: []string{"webhook_url"}, optional: []string{"lang"}},
 	"telegram":       {required: []string{"bot_token", "chat_id"}, optional: []string{"lang"}},
@@ -137,9 +136,9 @@ func (r *alertChannelResource) Metadata(_ context.Context, req resource.Metadata
 func (r *alertChannelResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Manages a Cloud Alerts notification channel: email (the account that creates it), Slack, " +
-			"Discord, Microsoft Teams, Telegram, a signed webhook, or an on-call service (PagerDuty, Squadcast, " +
-			"Better Stack). Alert rules send their notifications to channels. Each type takes its own " +
-			"attributes: webhook_url (slack, discord, squadcast, betterstack, signed_webhook, teams), " +
+			"Discord, Microsoft Teams, Telegram, a signed webhook, or an on-call service (PagerDuty, Squadcast). " +
+			"Alert rules send their notifications to channels. Each type takes its own " +
+			"attributes: webhook_url (slack, discord, squadcast, signed_webhook, teams), " +
 			"routing_key (pagerduty), bot_token and chat_id (telegram). The API never returns a secret after it is " +
 			"set, only a masked tail, so the provider keeps the value from the configuration and shows a " +
 			"difference when the masked tail changed outside Terraform. Import with the channel ID " +
@@ -155,15 +154,15 @@ func (r *alertChannelResource) Schema(_ context.Context, _ resource.SchemaReques
 				Required:    true,
 			},
 			"type": schema.StringAttribute{
-				Description: "Channel type: email, slack, discord, teams, telegram, pagerduty, squadcast, " +
-					"betterstack or signed_webhook. Changing it forces a new channel.",
+				Description: "Channel type: email, slack, discord, teams, telegram, pagerduty, squadcast " +
+					"or signed_webhook. Changing it forces a new channel.",
 				Required:      true,
 				Validators:    []validator.String{StringOneOf(alertChannelTypeIDs()...)},
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"webhook_url": schema.StringAttribute{
 				Description: "Incoming webhook URL, required for slack (https://hooks.slack.com/services/...), " +
-					"discord (https://discord.com/api/webhooks/...), squadcast, betterstack, signed_webhook and teams. " +
+					"discord (https://discord.com/api/webhooks/...), squadcast, signed_webhook and teams. " +
 					"Must not be set for the other types.",
 				Optional:  true,
 				Sensitive: true,
@@ -197,7 +196,7 @@ func (r *alertChannelResource) Schema(_ context.Context, _ resource.SchemaReques
 			},
 			"severity": schema.StringAttribute{
 				Description: "Severity the channel sends: auto (default, the severity of the alert rule), critical, " +
-					"error, warning or info. For pagerduty, squadcast, betterstack and signed_webhook.",
+					"error, warning or info. For pagerduty, squadcast and signed_webhook.",
 				Optional:   true,
 				Validators: []validator.String{StringOneOf("auto", "critical", "error", "warning", "info")},
 			},

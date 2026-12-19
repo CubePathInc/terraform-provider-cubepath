@@ -47,7 +47,6 @@ func TestAlertChannelValidateConfigPerType(t *testing.T) {
 		{"type": "discord", "webhook_url": "https://discord.com/api/webhooks/1/x"},
 		{"type": "pagerduty", "routing_key": "0123456789abcdef0123456789abcdef", "region": "eu", "severity": "critical", "lang": "es"},
 		{"type": "squadcast", "webhook_url": "https://api.squadcast.com/x", "severity": "info"},
-		{"type": "betterstack", "webhook_url": "https://uptime.betterstack.com/api/v1/incoming-webhook/x", "lang": "en"},
 		{"type": "signed_webhook", "webhook_url": "https://example.com/hook", "auth_token": "t", "severity": "auto"},
 		{"type": "teams", "webhook_url": "https://example.webhook.office.com/x", "lang": "en"},
 		{"type": "telegram", "bot_token": "123456:abcdefghijklmnopqrstuvwxyz0123456789", "chat_id": "-100123"},
@@ -74,7 +73,7 @@ func TestAlertChannelValidateConfigPerType(t *testing.T) {
 		{map[string]string{"type": "telegram", "bot_token": "t"}, "Missing chat_id"},
 		{map[string]string{"type": "telegram", "chat_id": "1"}, "Missing bot_token"},
 		{map[string]string{"type": "telegram", "bot_token": "t", "chat_id": "1", "auth_token": "x"}, "auth_token not allowed"},
-		{map[string]string{"type": "betterstack", "webhook_url": "https://x", "routing_key": "k"}, "routing_key not allowed"},
+		{map[string]string{"type": "squadcast", "webhook_url": "https://x", "routing_key": "k"}, "routing_key not allowed"},
 	}
 	for _, c := range bad {
 		if errs := validateChannel(t, c.set); !errs[c.want] {
@@ -86,13 +85,13 @@ func TestAlertChannelValidateConfigPerType(t *testing.T) {
 func TestAlertChannelTypeAndEnumValidators(t *testing.T) {
 	var resp resource.SchemaResponse
 	(&alertChannelResource{}).Schema(context.Background(), resource.SchemaRequest{}, &resp)
-	for _, id := range []string{"email", "slack", "discord", "teams", "telegram", "pagerduty", "squadcast", "betterstack", "signed_webhook"} {
+	for _, id := range []string{"email", "slack", "discord", "teams", "telegram", "pagerduty", "squadcast", "signed_webhook"} {
 		if _, ok := alertChannelTypes[id]; !ok {
 			t.Errorf("type %s is missing", id)
 		}
 	}
-	if len(alertChannelTypes) != 9 {
-		t.Errorf("want 9 types, got %d", len(alertChannelTypes))
+	if len(alertChannelTypes) != 8 {
+		t.Errorf("want 8 types, got %d", len(alertChannelTypes))
 	}
 	for _, name := range []string{"webhook_url", "routing_key", "bot_token", "auth_token", "signing_secret"} {
 		if !resp.Schema.Attributes[name].IsSensitive() {

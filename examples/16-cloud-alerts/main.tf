@@ -36,7 +36,7 @@ resource "cubepath_alert_channel" "slack" {
   webhook_url = var.slack_webhook_url
 }
 
-# On-call channels (PagerDuty, Squadcast, Better Stack), a signed webhook, Teams and Telegram
+# On-call channels (PagerDuty, Squadcast), a signed webhook, Teams and Telegram
 # are created the same way: see the cubepath_alert_channel resource page.
 variable "pagerduty_routing_key" {
   type      = string

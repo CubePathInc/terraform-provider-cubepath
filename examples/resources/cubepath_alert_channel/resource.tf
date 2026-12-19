@@ -25,12 +25,6 @@ resource "cubepath_alert_channel" "squadcast" {
   webhook_url = var.squadcast_webhook_url
 }
 
-resource "cubepath_alert_channel" "betterstack" {
-  name        = "oncall-betterstack"
-  type        = "betterstack"
-  webhook_url = var.betterstack_webhook_url
-}
-
 # Signed webhook (Standard Webhooks). The API creates the signing secret and shows it once.
 resource "cubepath_alert_channel" "webhook" {
   name        = "incident-tool"

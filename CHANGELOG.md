@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.24.0 (2026-12-19)
 
-- `cubepath_alert_channel`: new channel types `teams`, `telegram`, `pagerduty`, `squadcast`, `betterstack` and
-  `signed_webhook` (the type list is now email, slack, discord and these six). New optional attributes: `routing_key`
+- `cubepath_alert_channel`: new channel types `teams`, `telegram`, `pagerduty`, `squadcast` and
+  `signed_webhook` (the type list is now email, slack, discord and these five). New optional attributes: `routing_key`
   (pagerduty), `bot_token` and `chat_id` (telegram), `auth_token` (signed_webhook), `region` (pagerduty), `severity`
-  (pagerduty, squadcast, betterstack, signed_webhook) and `lang`; `webhook_url` now also serves squadcast, betterstack,
+  (pagerduty, squadcast, signed_webhook) and `lang`; `webhook_url` now also serves squadcast,
   signed_webhook and teams. `routing_key`, `bot_token`, `auth_token` and `webhook_url` are `Sensitive`. The plan fails
   early when an attribute does not belong to the type or a required one is missing.
 - `cubepath_alert_channel.signing_secret` (new, computed, `Sensitive`): the `whsec_` secret of a `signed_webhook`
