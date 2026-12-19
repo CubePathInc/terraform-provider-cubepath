@@ -157,7 +157,7 @@ func (r *managedDatabaseResource) Schema(ctx context.Context, _ resource.SchemaR
 				PlanModifiers: []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
 			},
 			"allowed_cidrs": schema.SetAttribute{
-				Description: "Networks that can connect, as IPv4 or IPv6 CIDRs (at most 32; private, loopback, " +
+				Description: "Networks that can connect, as IPv4 or IPv6 CIDRs (at most 256; private, loopback, " +
 					"link-local and carrier-grade NAT ranges are refused). A single address is a /32 or /128. " +
 					"If omitted, the database accepts connections from any address. Can be changed in place; " +
 					"removing it opens the database again.",
@@ -168,7 +168,7 @@ func (r *managedDatabaseResource) Schema(ctx context.Context, _ resource.SchemaR
 			"allowed_cidr_lists": schema.SetAttribute{
 				Description: "UUIDs of your Managed Lists of kind ip (at most 10) whose items are also allowed to " +
 					"connect. The networks that can connect are allowed_cidrs plus the items of these lists, at " +
-					"most 32 in total, and never none. Editing a list updates the database. If neither " +
+					"most 256 in total, and never none. Editing a list updates the database. If neither " +
 					"allowed_cidrs nor allowed_cidr_lists is set, the database accepts connections from any " +
 					"address. Can be changed in place.",
 				Optional:    true,
