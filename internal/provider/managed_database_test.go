@@ -12,6 +12,7 @@ import (
 
 	"github.com/cubepath/terraform-provider-cubepath/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -365,13 +366,17 @@ func TestManagedDatabaseValidators(t *testing.T) {
 			t.Errorf("replicas %d: valid = %v", n, valid)
 		}
 	}
-	for n, valid := range map[int]bool{0: false, 1: true, 32: true, 33: false} {
+	// allowed_cidrs takes the 256 networks the API accepts, read from the schema the plan uses
+	cidrs := schemaOf(t, NewManagedDatabaseResource()).Schema.Attributes["allowed_cidrs"].(schema.SetAttribute).Validators
+	for n, valid := range map[int]bool{0: false, 1: true, 32: true, 33: true, 256: true, 257: false} {
 		values := make([]string, n)
 		for i := range values {
-			values[i] = fmt.Sprintf("203.0.113.%d", i)
+			values[i] = fmt.Sprintf("203.0.%d.%d", i/256, i%256)
 		}
 		var resp validator.SetResponse
-		SetSizeBetween(1, 32).ValidateSet(ctx, validator.SetRequest{ConfigValue: stringSetValue(values)}, &resp)
+		for _, v := range cidrs {
+			v.ValidateSet(ctx, validator.SetRequest{ConfigValue: stringSetValue(values)}, &resp)
+		}
 		if resp.Diagnostics.HasError() == valid {
 			t.Errorf("%d networks: valid = %v", n, valid)
 		}

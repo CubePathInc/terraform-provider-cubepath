@@ -163,7 +163,7 @@ func (r *managedDatabaseResource) Schema(ctx context.Context, _ resource.SchemaR
 					"removing it opens the database again.",
 				Optional:    true,
 				ElementType: types.StringType,
-				Validators:  []validator.Set{SetSizeBetween(1, 32)},
+				Validators:  []validator.Set{SetSizeBetween(1, 256)},
 			},
 			"allowed_cidr_lists": schema.SetAttribute{
 				Description: "UUIDs of your Managed Lists of kind ip (at most 10) whose items are also allowed to " +

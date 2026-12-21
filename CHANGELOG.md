@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.24.1 (2026-12-22)
+
+- `cubepath_managed_database.allowed_cidrs`: the plan now accepts up to 256 networks, as the API and the attribute
+  description say. It still stopped at 32 and refused a larger set before calling the API.
+
 ## 0.24.0 (2026-12-19)
 
 - `cubepath_alert_channel`: new channel types `teams`, `telegram`, `pagerduty`, `squadcast` and
