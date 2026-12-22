@@ -44,7 +44,8 @@ data "cubepath_vps_templates" "all" {}
 locals {
   suitable_plans = [
     for plan in data.cubepath_vps_plans.location.plans :
-    plan if plan.cpu >= var.min_vcpus && plan.ram / 1024 >= var.min_ram_gb
+    # Plans sold only by period have price_per_hour = null: they cannot be compared by hourly price
+    plan if plan.cpu >= var.min_vcpus && plan.ram / 1024 >= var.min_ram_gb && plan.price_per_hour != null
   ]
 
   # Select cheapest suitable plan

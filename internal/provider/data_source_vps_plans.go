@@ -11,14 +11,15 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-// parsePriceToFloat64 converts a price string to float64 for Terraform
-func parsePriceToFloat64(priceStr string) types.Float64 {
-	if priceStr == "" {
-		return types.Float64Value(0.0)
+// parsePriceToFloat64 converts a price string to float64 for Terraform. A missing price (null: the plan is
+// sold only by period) or one that is not a number stays null, never 0.
+func parsePriceToFloat64(priceStr *string) types.Float64 {
+	if priceStr == nil || *priceStr == "" {
+		return types.Float64Null()
 	}
-	price, err := strconv.ParseFloat(priceStr, 64)
+	price, err := strconv.ParseFloat(*priceStr, 64)
 	if err != nil {
-		return types.Float64Value(0.0)
+		return types.Float64Null()
 	}
 	return types.Float64Value(price)
 }
@@ -104,7 +105,7 @@ func (d *vpsPlansDataSource) Schema(_ context.Context, _ datasource.SchemaReques
 							Computed:    true,
 						},
 						"price_per_hour": schema.Float64Attribute{
-							Description: "Price per hour in USD.",
+							Description: "Price per hour in USD. Null for a plan sold only by period (1, 3, 6 or 12 months), which has no hourly price.",
 							Computed:    true,
 						},
 						"spot": schema.BoolAttribute{

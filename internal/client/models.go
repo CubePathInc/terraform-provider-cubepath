@@ -93,14 +93,14 @@ type VPSFirewallGroup struct {
 
 // VPSPlan represents a VPS plan
 type VPSPlan struct {
-	ID           int    `json:"id"`
-	PlanName     string `json:"plan_name"`
-	CPU          int    `json:"cpu"`
-	RAM          int    `json:"ram"`
-	Storage      int    `json:"storage"`
-	Bandwidth    int    `json:"bandwidth"`
-	PricePerHour string `json:"price_per_hour"` // API returns as string
-	Spot         bool   `json:"spot"`
+	ID           int     `json:"id"`
+	PlanName     string  `json:"plan_name"`
+	CPU          int     `json:"cpu"`
+	RAM          int     `json:"ram"`
+	Storage      int     `json:"storage"`
+	Bandwidth    int     `json:"bandwidth"`
+	PricePerHour *string `json:"price_per_hour"` // API returns a string; null for plans sold only by period
+	Spot         bool    `json:"spot"`
 }
 
 // VPSTemplate represents a VPS template/operating system

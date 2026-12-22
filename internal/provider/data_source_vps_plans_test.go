@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -53,5 +54,26 @@ func TestVPSPlansDataSourceSpot(t *testing.T) {
 	miami := vpsPlanModels(catalog.Locations, types.StringValue("Miami"))
 	if len(miami) != 2 {
 		t.Fatalf("location filter: %d", len(miami))
+	}
+}
+
+// A plan sold only by period comes with price_per_hour null: it stays null, never 0.
+func TestVPSPlansPricePerHourNull(t *testing.T) {
+	var catalog client.VPSPlansResponse
+	body := `{"locations":[{"location_name":"Miami","description":"","clusters":[{"cluster_name":"c1","plans":[
+ {"plan_name":"period.only","ram":2048,"cpu":1,"storage":40,"bandwidth":1000,"price_per_hour":null},
+ {"plan_name":"gp.small","ram":2048,"cpu":1,"storage":40,"bandwidth":1000,"price_per_hour":"0.01"}]}]}]}`
+	if err := json.Unmarshal([]byte(body), &catalog); err != nil {
+		t.Fatal(err)
+	}
+	plans := vpsPlanModels(catalog.Locations, types.StringNull())
+	if len(plans) != 2 {
+		t.Fatalf("got %d plans", len(plans))
+	}
+	if !plans[0].PricePerHour.IsNull() {
+		t.Errorf("period-only plan price_per_hour = %v, want null", plans[0].PricePerHour)
+	}
+	if plans[1].PricePerHour.IsNull() || plans[1].PricePerHour.ValueFloat64() != 0.01 {
+		t.Errorf("hourly plan price_per_hour = %v, want 0.01", plans[1].PricePerHour)
 	}
 }

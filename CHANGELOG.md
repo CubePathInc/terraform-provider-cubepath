@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.25.0 (2026-12-23)
+
+- `cubepath_vps_plans`: `price_per_hour` is now null (not 0) for a plan sold only by period (1, 3, 6 or 12 months),
+  which has no hourly price. The examples that pick the cheapest plan skip the plans without an hourly price.
+
 ## 0.24.1 (2026-12-22)
 
 - `cubepath_managed_database.allowed_cidrs`: the plan now accepts up to 256 networks, as the API and the attribute
