@@ -109,6 +109,17 @@ func (c *Client) IsGone(err error) bool {
 	return errors.As(err, &apiErr) && apiErr.IsNotFound() && !c.Limited()
 }
 
+// GoneAfterDelete is IsGone for the wait that follows a DELETE. accepted tells that the API
+// accepted OUR delete call in this same operation (a 2xx): then a 404 is the expected outcome
+// (we deleted it) with a limited token too, because the resource cannot have moved out of the
+// projects of the token in the seconds since the call that the API let through. A 404 in a
+// Read, or in the DELETE itself, or after a 409 (somebody else's delete) stays an error with a
+// limited token.
+func (c *Client) GoneAfterDelete(err error, accepted bool) bool {
+	var apiErr *APIError
+	return errors.As(err, &apiErr) && apiErr.IsNotFound() && (accepted || !c.Limited())
+}
+
 // NotGone is for the error that is left after IsGone said no: a 404 with a limited client
 // gets the explanation (and wraps the API error); anything else is returned as it is.
 func (c *Client) NotGone(err error) error {

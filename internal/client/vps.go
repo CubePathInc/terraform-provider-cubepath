@@ -140,7 +140,8 @@ func (v *VPSService) WaitForVPSStatus(ctx context.Context, vpsID int, targetStat
 	return result.(*VPS), nil
 }
 
-// WaitForVPSDestroy waits for a VPS to be destroyed
+// WaitForVPSDestroy waits for a VPS to be destroyed. Call it only after the API accepted the
+// DELETE: a 404 then means "deleted" even with a token limited to projects (see GoneAfterDelete).
 func (v *VPSService) WaitForVPSDestroy(ctx context.Context, vpsID int, timeout time.Duration) error {
 	stateConf := &utils.StateChangeConf{
 		Pending: []string{"running", "stopped", "stopping", "deleting"},
@@ -148,9 +149,8 @@ func (v *VPSService) WaitForVPSDestroy(ctx context.Context, vpsID int, timeout t
 		Refresh: func() (interface{}, string, error) {
 			_, err := v.Get(ctx, vpsID)
 			if err != nil {
-				// If not found, it's deleted, unless the token is limited to projects: then it
-				// may be outside them, not deleted.
-				if v.client.IsGone(err) {
+				// Our delete was accepted (see above): not found is the expected outcome.
+				if v.client.GoneAfterDelete(err, true) {
 					return nil, "deleted", nil
 				}
 				return nil, "", v.client.NotGone(err)

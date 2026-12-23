@@ -8,9 +8,15 @@
   "`<resource>` not found or outside the projects of this token; if it was deleted on purpose, run terraform state rm"
   instead of removing the resource from the state. A resource can leave the projects of the token without being
   deleted (for example after a move to another project), and dropping it would make the next apply create, and bill,
-  a second one. This covers the 404 of every read and delete of every resource, and the waits for a VPS, a Kubernetes
-  cluster, a baremetal, a managed database object or an Object Storage resource to be deleted. With a token that is
-  not limited nothing changes. The API refuses a provider older than 0.25.0 with a limited token.
+  a second one. This covers the 404 of every read and delete of every resource, and the waits for a baremetal or for
+  a status (create, power) to be reached. The one exception is the wait that follows a delete: when the API accepted
+  our own DELETE in the same operation (a 2xx), a 404 in the wait that polls for the deletion means "deleted" and
+  `terraform destroy` finishes without error and removes the resource from the state. It applies to `cubepath_vps`,
+  `cubepath_kubernetes_cluster`, `cubepath_managed_database` and its topics, ACLs, databases and users,
+  `cubepath_object_storage_bucket`, access keys, replications and event rules. A 404 in a read, in the DELETE call
+  itself, or in the wait after a 409 (a delete that somebody else started) is still an error. With a token that is
+  not limited nothing changes. The API refuses a provider older than 0.25.0 with a limited token, and a provider
+  built without a version (a development build, `dev`) counts as older: it is refused as well.
 - Resources that work on the whole organization answer 403 to a limited token: `cubepath_project`,
   `cubepath_floating_ip`, `cubepath_alert_channel`, `cubepath_ddos_*`, the Object Storage event destinations, event rules
   and replication grants, `cubepath_spot_event_rule` and the transcoder data sources. The list is generated from the

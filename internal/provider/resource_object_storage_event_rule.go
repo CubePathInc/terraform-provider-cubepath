@@ -322,7 +322,8 @@ func (r *objectStorageEventRuleResource) Delete(ctx context.Context, req resourc
 		Refresh: func() (interface{}, string, error) {
 			rule, err := r.client.ObjectStorage.GetEventRule(ctx, bucket, id)
 			if err != nil {
-				if isGone(r.client, err) {
+				// Our DELETE was accepted: not found is the expected outcome, limited token or not.
+				if goneAfterDelete(r.client, err, true) {
 					return struct{}{}, "deleted", nil
 				}
 				return nil, "", r.client.NotGone(err)

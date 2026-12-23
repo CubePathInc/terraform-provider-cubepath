@@ -525,7 +525,8 @@ func (r *managedDatabaseResource) Delete(ctx context.Context, req resource.Delet
 		Refresh: func() (interface{}, string, error) {
 			md, err := r.client.ManagedDatabases.Get(ctx, id)
 			if err != nil {
-				if isGone(r.client, err) {
+				// Our DELETE was accepted: not found is the expected outcome, limited token or not.
+				if goneAfterDelete(r.client, err, true) {
 					return nil, "deleted", nil
 				}
 				return nil, "", r.client.NotGone(err)

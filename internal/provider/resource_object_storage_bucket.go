@@ -703,7 +703,8 @@ func (r *objectStorageBucketResource) Delete(ctx context.Context, req resource.D
 		Refresh: func() (interface{}, string, error) {
 			bucket, err := r.client.ObjectStorage.GetBucket(ctx, id)
 			if err != nil {
-				if isGone(r.client, err) {
+				// Our DELETE was accepted: not found is the expected outcome, limited token or not.
+				if goneAfterDelete(r.client, err, true) {
 					return nil, "deleted", nil
 				}
 				return nil, "", r.client.NotGone(err)

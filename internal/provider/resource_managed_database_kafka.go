@@ -316,6 +316,7 @@ func (r *managedDatabaseTopicResource) Delete(ctx context.Context, req resource.
 	mdID, id := state.ManagedDatabaseID.ValueString(), state.ID.ValueString()
 
 	err := r.client.ManagedDatabases.DeleteTopic(ctx, mdID, id)
+	accepted := err == nil              // a 409 is a delete that somebody else started
 	if err != nil && !isConflict(err) { // 409: already being deleted
 		if err = deleteGone(r.client, err, "cubepath_managed_database_kafka"); err == nil {
 			return
@@ -326,7 +327,7 @@ func (r *managedDatabaseTopicResource) Delete(ctx context.Context, req resource.
 
 	err = waitForObject(ctx, []string{"deleting", "active", "pending"}, []string{"deleted"}, func() (string, error) {
 		status, err := topicStatusRefresh(ctx, r.client, mdID, id)()
-		if isGone(r.client, err) {
+		if goneAfterDelete(r.client, err, accepted) {
 			return "deleted", nil
 		}
 		return status, r.client.NotGone(err)
@@ -537,6 +538,7 @@ func (r *managedDatabaseACLResource) Delete(ctx context.Context, req resource.De
 	mdID, id := state.ManagedDatabaseID.ValueString(), state.ID.ValueString()
 
 	err := r.client.ManagedDatabases.DeleteACL(ctx, mdID, id)
+	accepted := err == nil              // a 409 is a delete that somebody else started
 	if err != nil && !isConflict(err) { // 409: already being deleted
 		if err = deleteGone(r.client, err, "cubepath_managed_database_kafka"); err == nil {
 			return
@@ -547,7 +549,7 @@ func (r *managedDatabaseACLResource) Delete(ctx context.Context, req resource.De
 
 	err = waitForObject(ctx, []string{"deleting", "active", "pending"}, []string{"deleted"}, func() (string, error) {
 		status, err := aclStatusRefresh(ctx, r.client, mdID, id)()
-		if isGone(r.client, err) {
+		if goneAfterDelete(r.client, err, accepted) {
 			return "deleted", nil
 		}
 		return status, r.client.NotGone(err)

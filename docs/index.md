@@ -22,12 +22,17 @@ without being deleted (for example after a move to another project). Dropping it
 cubepath_vps not found or outside the projects of this token; if it was deleted on purpose, run terraform state rm
 ```
 
-If the resource was deleted on purpose (or was destroyed by this very `terraform destroy`), remove it from the state
-by hand with `terraform state rm <address>`. With a token that is not limited nothing changes: a 404 still removes the
+The exception is the wait that follows a delete: when the API accepted the `DELETE` of this very `terraform destroy`,
+a 404 while the provider waits for the deletion to finish means "deleted", and the destroy ends without error (VPS,
+Kubernetes clusters, managed databases and their objects, buckets, access keys, replications and event rules). A 404 in
+a read, in the `DELETE` call itself, or after a `409` (a delete that somebody else started) is still an error.
+
+If the resource was deleted on purpose, remove it from the state by hand with `terraform state rm <address>`. With a token that is not limited nothing changes: a 404 still removes the
 resource from the state.
 
 A token limited to projects needs provider **0.25.0 or later**: the API refuses an older provider with a 403 asking to
-update it.
+update it. A provider built without a version (a development build, `dev`, or one compiled with a plain `go build`)
+is read as an older one and is refused too: use a released provider with a limited token.
 
 ### Resources that need a token that is not limited
 

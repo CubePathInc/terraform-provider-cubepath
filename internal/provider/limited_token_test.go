@@ -253,7 +253,7 @@ func TestClientLimitedIsSetByTheHeaderOnAnyAnswerAndStays(t *testing.T) {
 }
 
 // No resource may use RemoveResource or read a 404 by itself: it goes through readGone,
-// readMissing, deleteGone or isGone (internal/provider/helpers.go), which know about limited
+// readMissing, deleteGone or goneAfterDelete (internal/provider/helpers.go), which know about limited
 // tokens. This catches the next resource that forgets.
 func TestResourcesOnlyDecideANotFoundThroughTheHelpers(t *testing.T) {
 	files, err := filepath.Glob("resource_*.go")
@@ -281,7 +281,7 @@ func TestResourcesOnlyDecideANotFoundThroughTheHelpers(t *testing.T) {
 	}
 	sort.Strings(bad)
 	if len(bad) > 0 {
-		t.Fatalf("use readGone, readMissing, deleteGone or isGone instead:\n%s", strings.Join(bad, "\n"))
+		t.Fatalf("use readGone, readMissing, deleteGone or goneAfterDelete instead:\n%s", strings.Join(bad, "\n"))
 	}
 }
 
@@ -320,5 +320,106 @@ func TestFakeAPINotFoundWithAndWithoutTheLimitedHeader(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// deleteThenGoneAPI accepts every DELETE (and the POST that destroys a VPS) with deleteStatus and answers 404 to everything else,
+// like an API that has just removed the resource the delete named. With limited it adds
+// X-CubePath-Limited: projects to every answer.
+func deleteThenGoneAPI(t *testing.T, limited bool, deleteStatus int) *client.Client {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if limited {
+			w.Header().Set(client.LimitedHeader, "projects")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/projects/":
+			_, _ = w.Write([]byte(`[]`))
+		case r.Method == http.MethodDelete || (r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/vps/destroy/")):
+			w.WriteHeader(deleteStatus)
+			_, _ = w.Write([]byte(`{"detail":"Conflict"}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"detail":"Not Found"}`))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	c, err := client.NewClient("token", srv.URL, client.WithMaxRetries(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// The resources that wait for the delete to finish, with their name.
+var waitingDeletes = []string{
+	"cubepath_vps", "cubepath_kubernetes_cluster", "cubepath_managed_database",
+	"cubepath_object_storage_bucket", "cubepath_object_storage_access_key",
+	"cubepath_object_storage_replication", "cubepath_object_storage_event_rule",
+	"cubepath_managed_database_topic", "cubepath_managed_database_acl",
+	"cubepath_managed_database_database", "cubepath_managed_database_user",
+}
+
+func deleteResponse(t *testing.T, newResource func() resource.Resource, c *client.Client) *resource.DeleteResponse {
+	t.Helper()
+	r := configured(t, newResource, c)
+	state := filledState(t, r)
+	resp := &resource.DeleteResponse{State: state}
+	r.Delete(context.Background(), resource.DeleteRequest{State: state}, resp)
+	return resp
+}
+
+// D-b: when the API accepted OUR delete (2xx), a 404 in the wait that follows is the expected
+// outcome (we deleted it), with a limited token as well; the destroy finishes without error.
+func TestLimitedTokenDeleteAcceptedThenNotFoundInTheWaitIsDeleted(t *testing.T) {
+	all := allResources(t)
+	for _, name := range waitingDeletes {
+		t.Run(name, func(t *testing.T) {
+			newResource, ok := all[name]
+			if !ok {
+				t.Fatalf("no resource %s", name)
+			}
+			for _, limited := range []bool{false, true} {
+				resp := deleteResponse(t, newResource, deleteThenGoneAPI(t, limited, http.StatusOK))
+				if resp.Diagnostics.HasError() {
+					t.Fatalf("limited=%v: an accepted delete followed by a 404 must finish: %v", limited, resp.Diagnostics)
+				}
+			}
+		})
+	}
+}
+
+// After a 409 the delete was not ours (somebody else's is running): with a limited token the
+// 404 of the wait stays an error, because the resource may have left the projects of the token.
+// Without a limited token it is still "deleted".
+func TestLimitedTokenConflictThenNotFoundInTheWaitIsStillAnError(t *testing.T) {
+	all := allResources(t)
+	checked := 0
+	// the others retry a 409 for minutes before they wait
+	for _, name := range []string{
+		"cubepath_object_storage_access_key", "cubepath_object_storage_replication",
+		"cubepath_managed_database_topic", "cubepath_managed_database_acl",
+		"cubepath_managed_database_database", "cubepath_managed_database_user",
+	} {
+		t.Run(name, func(t *testing.T) {
+			newResource := all[name]
+			if newResource == nil {
+				t.Fatalf("no resource %s", name)
+			}
+			unlimited := deleteResponse(t, newResource, deleteThenGoneAPI(t, false, http.StatusConflict))
+			limited := deleteResponse(t, newResource, deleteThenGoneAPI(t, true, http.StatusConflict))
+			if unlimited.Diagnostics.HasError() {
+				// this resource retries or fails on a 409 before waiting: nothing to compare
+				return
+			}
+			checked++
+			if !limited.Diagnostics.HasError() {
+				t.Fatal("limited: a 404 in the wait after a 409 must be an error")
+			}
+		})
+	}
+	if checked < 3 {
+		t.Fatalf("only %d resources wait after a 409: the test lost its meaning", checked)
 	}
 }

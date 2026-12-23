@@ -304,7 +304,8 @@ func (k *KubernetesService) WaitForClusterReady(ctx context.Context, uuid string
 	return result.(*KubernetesCluster), nil
 }
 
-// WaitForClusterDestroy waits for a cluster to be fully destroyed
+// WaitForClusterDestroy waits for a cluster to be fully destroyed. Call it only after the API
+// accepted the DELETE: a 404 then means "deleted" even with a token limited to projects.
 func (k *KubernetesService) WaitForClusterDestroy(ctx context.Context, uuid string, timeout time.Duration) error {
 	stateConf := &utils.StateChangeConf{
 		Pending: []string{"running", "active", "deleting", "destroying"},
@@ -313,7 +314,7 @@ func (k *KubernetesService) WaitForClusterDestroy(ctx context.Context, uuid stri
 			_, err := k.Get(ctx, uuid)
 			if err != nil {
 				// errors.As sees the API error through the wrapping of Get
-				if k.client.IsGone(err) {
+				if k.client.GoneAfterDelete(err, true) {
 					return nil, "deleted", nil
 				}
 				return nil, "", k.client.NotGone(err)

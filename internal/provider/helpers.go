@@ -22,19 +22,17 @@ const limitedTokenNote = " Needs an API token that is not limited to projects: w
 
 // isNotFound reports whether err is (or wraps) an API 404. It only classifies the answer: to
 // decide what a 404 means for the state of a resource use readGone, readMissing, deleteGone or
-// isGone, which look at whether the token is limited to projects.
+// goneAfterDelete, which look at whether the token is limited to projects.
 func isNotFound(err error) bool {
 	var apiErr *client.APIError
 	return errors.As(err, &apiErr) && apiErr.IsNotFound()
 }
 
-// isGone reports whether err is a 404 that means "the resource is gone". With a token limited
-// to projects it never does: the resource may be outside the projects of the token (or moved
-// to another project) without having been deleted, and treating it as gone would drop it from
-// the state and make the next apply create, and bill, a second one. The only way out is
-// terraform state rm.
-func isGone(c *client.Client, err error) bool {
-	return c.IsGone(err)
+// goneAfterDelete is client.IsGone for the wait that follows a DELETE: accepted is true when the API
+// accepted our delete call (a 2xx) in this same operation, and then a 404 means "deleted" with
+// a limited token too. After a 409 (a delete somebody else started) accepted is false.
+func goneAfterDelete(c *client.Client, err error, accepted bool) bool {
+	return c.GoneAfterDelete(err, accepted)
 }
 
 // limitedNotFoundError is the error of a resource that a limited token cannot find.
@@ -48,7 +46,7 @@ func limitedNotFoundError(what string, err error) error {
 // readGone handles a 404 from the API in the Read of a resource and reports whether err was
 // one (the caller then returns). With an unlimited client the resource is removed from the
 // state, as before. With a client whose token is limited to projects it is an error and the
-// state is kept (see isGone). what names the resource, for example "cubepath_vps".
+// state is kept (see client.IsGone). what names the resource, for example "cubepath_vps".
 func readGone(ctx context.Context, c *client.Client, state *tfsdk.State, diags *diag.Diagnostics, err error, what string) bool {
 	if !isNotFound(err) {
 		return false

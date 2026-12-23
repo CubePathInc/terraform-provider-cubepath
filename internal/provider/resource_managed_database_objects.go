@@ -202,6 +202,7 @@ func (r *managedDatabaseDatabaseResource) Delete(ctx context.Context, req resour
 	mdID, id := state.ManagedDatabaseID.ValueString(), state.ID.ValueString()
 
 	err := r.client.ManagedDatabases.DeleteDatabase(ctx, mdID, id)
+	accepted := err == nil              // a 409 is a delete that somebody else started
 	if err != nil && !isConflict(err) { // 409: already being deleted
 		if err = deleteGone(r.client, err, "cubepath_managed_database_objects"); err == nil {
 			return
@@ -213,7 +214,7 @@ func (r *managedDatabaseDatabaseResource) Delete(ctx context.Context, req resour
 	err = waitForObject(ctx, []string{"deleting", "active", "pending"}, []string{"deleted"}, func() (string, error) {
 		db, err := r.client.ManagedDatabases.GetDatabase(ctx, mdID, id)
 		if err != nil {
-			if isGone(r.client, err) {
+			if goneAfterDelete(r.client, err, accepted) {
 				return "deleted", nil
 			}
 			return "", r.client.NotGone(err)
@@ -480,6 +481,7 @@ func (r *managedDatabaseUserResource) Delete(ctx context.Context, req resource.D
 	mdID, id := state.ManagedDatabaseID.ValueString(), state.ID.ValueString()
 
 	err := r.client.ManagedDatabases.DeleteUser(ctx, mdID, id)
+	accepted := err == nil // a 409 is a delete that somebody else started
 	if err != nil && !isConflict(err) {
 		if err = deleteGone(r.client, err, "cubepath_managed_database_objects"); err == nil {
 			return
@@ -491,7 +493,7 @@ func (r *managedDatabaseUserResource) Delete(ctx context.Context, req resource.D
 	err = waitForObject(ctx, []string{"deleting", "active", "pending"}, []string{"deleted"}, func() (string, error) {
 		user, err := r.client.ManagedDatabases.GetUser(ctx, mdID, id)
 		if err != nil {
-			if isGone(r.client, err) {
+			if goneAfterDelete(r.client, err, accepted) {
 				return "deleted", nil
 			}
 			return "", r.client.NotGone(err)

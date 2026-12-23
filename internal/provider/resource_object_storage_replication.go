@@ -695,6 +695,7 @@ func (r *objectStorageReplicationResource) Delete(ctx context.Context, req resou
 	}
 	id := state.ID.ValueString()
 
+	accepted := true
 	err := retryWhile(ctx, replicationBusyTimeout, bucketPollInterval, isReplicationBusy, func() error {
 		return r.client.ObjectStorage.DeleteReplication(ctx, id)
 	})
@@ -707,6 +708,7 @@ func (r *objectStorageReplicationResource) Delete(ctx context.Context, req resou
 			resp.Diagnostics.AddError("Error deleting Object Storage replication", err.Error())
 			return
 		}
+		accepted = false
 	}
 
 	conf := &utils.StateChangeConf{
@@ -717,7 +719,7 @@ func (r *objectStorageReplicationResource) Delete(ctx context.Context, req resou
 		Refresh: func() (interface{}, string, error) {
 			repl, err := r.client.ObjectStorage.GetReplication(ctx, id)
 			if err != nil {
-				if isGone(r.client, err) {
+				if goneAfterDelete(r.client, err, accepted) {
 					return struct{}{}, "deleted", nil
 				}
 				return nil, "", r.client.NotGone(err)

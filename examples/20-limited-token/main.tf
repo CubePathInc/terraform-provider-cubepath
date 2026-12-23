@@ -11,8 +11,9 @@
 #
 # - A 404 never removes a resource from the state. It may be outside the projects of the token (for example
 #   after a move to another project) and not deleted, and dropping it would make the next apply create and
-#   bill a second one. plan, apply and destroy stop with an error that names the resource. If it was deleted on
-#   purpose (or the destroy just finished), remove it by hand:
+#   bill a second one. plan, apply and destroy stop with an error that names the resource (the wait that
+#   follows a delete accepted by the API is the exception: there a 404 means deleted). If it was deleted on
+#   purpose, remove it by hand:
 #
 #     terraform state rm cubepath_vps.web
 #

@@ -346,6 +346,7 @@ func (r *objectStorageAccessKeyResource) Delete(ctx context.Context, req resourc
 	}
 	id := state.ID.ValueString()
 
+	accepted := true
 	if err := r.client.ObjectStorage.DeleteKey(ctx, id); err != nil {
 		if err = deleteGone(r.client, err, "cubepath_object_storage_access_key"); err == nil {
 			return
@@ -355,6 +356,7 @@ func (r *objectStorageAccessKeyResource) Delete(ctx context.Context, req resourc
 			resp.Diagnostics.AddError("Error deleting Object Storage access key", err.Error())
 			return
 		}
+		accepted = false
 	}
 
 	conf := &utils.StateChangeConf{
@@ -365,7 +367,7 @@ func (r *objectStorageAccessKeyResource) Delete(ctx context.Context, req resourc
 		Refresh: func() (interface{}, string, error) {
 			key, err := r.client.ObjectStorage.GetKey(ctx, id)
 			if err != nil {
-				if isGone(r.client, err) {
+				if goneAfterDelete(r.client, err, accepted) {
 					return nil, "deleted", nil
 				}
 				return nil, "", r.client.NotGone(err)

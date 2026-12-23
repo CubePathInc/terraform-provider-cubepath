@@ -104,21 +104,46 @@ func TestIsGoneAndNotGone(t *testing.T) {
 	}
 }
 
-// A VPS that is no longer in the list is a 404 for an unlimited token (deleted) and an error
-// for a limited one (it may have moved to a project the token does not see).
-func TestWaitForVPSDestroyAndStatusOnALimitedToken(t *testing.T) {
+func TestGoneAfterDelete(t *testing.T) {
+	notFound := &APIError{StatusCode: 404, Message: "Not Found"}
+	unlimited := limitedServer(t, false)
+	limited := limitedServer(t, true)
+	_ = limited.Get(context.Background(), "/x", nil)
+
+	for _, accepted := range []bool{true, false} {
+		if !unlimited.GoneAfterDelete(notFound, accepted) {
+			t.Errorf("unlimited, accepted=%v: a 404 is gone", accepted)
+		}
+	}
+	if !limited.GoneAfterDelete(notFound, true) {
+		t.Error("limited: a 404 after our accepted delete is gone")
+	}
+	if limited.GoneAfterDelete(notFound, false) {
+		t.Error("limited: a 404 when our delete was not accepted is not gone")
+	}
+	if limited.GoneAfterDelete(&APIError{StatusCode: 403}, true) || limited.GoneAfterDelete(nil, true) {
+		t.Error("only a 404 is gone")
+	}
+}
+
+// The destroy waits are only called after the API accepted our delete: a VPS or a cluster that
+// is not found then is destroyed, with a limited token too. A wait for a status (create, power)
+// has no delete behind it: a 404 there is an error for a limited token (the VPS may have moved
+// to a project the token does not see).
+func TestDestroyWaitsOnALimitedToken(t *testing.T) {
 	ctx := context.Background()
 
-	c := limitedServer(t, false)
-	if err := c.VPS.WaitForVPSDestroy(ctx, 42, 30*time.Second); err != nil {
-		t.Fatalf("unlimited: a VPS that is not found is destroyed: %v", err)
+	for _, limited := range []bool{false, true} {
+		c := limitedServer(t, limited)
+		if err := c.VPS.WaitForVPSDestroy(ctx, 42, 30*time.Second); err != nil {
+			t.Fatalf("limited=%v: a VPS that is not found after our delete is destroyed: %v", limited, err)
+		}
+		if err := c.Kubernetes.WaitForClusterDestroy(ctx, "abc", 30*time.Second); err != nil {
+			t.Fatalf("limited=%v: a cluster that is not found after our delete is destroyed: %v", limited, err)
+		}
 	}
 
-	c = limitedServer(t, true)
-	err := c.VPS.WaitForVPSDestroy(ctx, 42, 30*time.Second)
-	if err == nil || !strings.Contains(err.Error(), "terraform state rm") {
-		t.Fatalf("limited: a 404 while waiting for the destroy must be an error: %v", err)
-	}
+	c := limitedServer(t, true)
 	if _, err := c.VPS.WaitForVPSStatus(ctx, 42, []string{"running"}, 30*time.Second); err == nil || !strings.Contains(err.Error(), "terraform state rm") {
 		t.Fatalf("limited: a 404 while waiting for a status must be an error: %v", err)
 	}
