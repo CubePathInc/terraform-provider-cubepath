@@ -169,8 +169,7 @@ func (r *networkBGPPeerResource) Read(ctx context.Context, req resource.ReadRequ
 
 	peer, err := r.client.Networks.GetBGPPeer(ctx, int(state.NetworkID.ValueInt64()), state.ID.ValueString())
 	if err != nil {
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_network_bgp_peer") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading BGP peer", err.Error())
@@ -217,7 +216,8 @@ func (r *networkBGPPeerResource) Delete(ctx context.Context, req resource.Delete
 		return
 	}
 	err := r.client.Networks.DeleteBGPPeer(ctx, int(state.NetworkID.ValueInt64()), state.ID.ValueString())
-	if err != nil && !isNotFound(err) {
+	err = deleteGone(r.client, err, "cubepath_network_bgp_peer")
+	if err != nil {
 		resp.Diagnostics.AddError("Error deleting BGP peer", err.Error())
 	}
 }

@@ -3,12 +3,12 @@
 page_title: "cubepath_project Resource - cubepath"
 subcategory: ""
 description: |-
-  Manages a project on CubePath Cloud. Projects are used to organize and group resources.
+  Manages a project on CubePath Cloud. Projects are used to organize and group resources. Needs an API token that is not limited to projects: with a limited token the API answers 403.
 ---
 
 # cubepath_project (Resource)
 
-Manages a project on CubePath Cloud. Projects are used to organize and group resources.
+Manages a project on CubePath Cloud. Projects are used to organize and group resources. Needs an API token that is not limited to projects: with a limited token the API answers 403.
 
 
 

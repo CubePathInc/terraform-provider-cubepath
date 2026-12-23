@@ -10,6 +10,7 @@ import (
 	"math"
 	"math/rand"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/time/rate"
@@ -21,6 +22,10 @@ type Client struct {
 	baseURL    string
 	apiToken   string
 	userAgent  string
+
+	// limited is set once any response carried the X-CubePath-Limited header: the token is
+	// limited to projects. It is sticky for the life of the client and safe for concurrent use.
+	limited atomic.Bool
 
 	// Retry configuration
 	maxRetries   int
@@ -80,6 +85,47 @@ func WithRetryWaitMax(d time.Duration) ClientOption {
 
 // ClientHeader is the header that names the client for the API (value: terraform-provider-cubepath/<version>).
 const ClientHeader = "X-CubePath-Client"
+
+// LimitedHeader is the header the API adds to every response to a token limited to projects
+// (value: projects), on REST and GraphQL, whatever the status code.
+const LimitedHeader = "X-CubePath-Limited"
+
+// Limited reports whether the API has told this client, in any response so far, that its
+// token is limited to projects. With such a token a 404 does not mean "deleted": the resource
+// may be outside the projects of the token, so the provider never drops it from the state.
+func (c *Client) Limited() bool {
+	return c.limited.Load()
+}
+
+// LimitedNotFoundHint is the text of every 404 that a token limited to projects gets.
+const LimitedNotFoundHint = "not found or outside the projects of this token; if it was deleted on purpose, run terraform state rm"
+
+// IsGone reports whether err is a 404 that means "the resource is gone": a 404 with a client
+// whose token is not limited to projects. With a limited token a 404 never means that: the
+// resource may be outside the projects of the token, or moved to another one, without having
+// been deleted (see Limited).
+func (c *Client) IsGone(err error) bool {
+	var apiErr *APIError
+	return errors.As(err, &apiErr) && apiErr.IsNotFound() && !c.Limited()
+}
+
+// NotGone is for the error that is left after IsGone said no: a 404 with a limited client
+// gets the explanation (and wraps the API error); anything else is returned as it is.
+func (c *Client) NotGone(err error) error {
+	var apiErr *APIError
+	if err != nil && errors.As(err, &apiErr) && apiErr.IsNotFound() && c.Limited() {
+		return fmt.Errorf("%s: %w", LimitedNotFoundHint, err)
+	}
+	return err
+}
+
+// noteLimited records the limit announced by the API. It looks at every response, so the
+// answer that decides what to do with a 404 has been seen already.
+func (c *Client) noteLimited(resp *http.Response) {
+	if resp != nil && resp.Header.Get(LimitedHeader) != "" {
+		c.limited.Store(true)
+	}
+}
 
 // userAgentProduct is the product name sent in the User-Agent header.
 const userAgentProduct = "terraform-provider-cubepath"
@@ -208,6 +254,8 @@ func (c *Client) doRequest(ctx context.Context, method, path string, body interf
 			lastErr = err
 			continue
 		}
+
+		c.noteLimited(resp)
 
 		// Rate limited: keep the API's own message, wait as long as Retry-After asks, and give
 		// up right away when that is too long (a daily limit) or no retries are left.

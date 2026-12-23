@@ -143,8 +143,7 @@ func (r *dnsRecordResource) Read(ctx context.Context, req resource.ReadRequest, 
 	// List records and find by UUID
 	records, err := r.client.DNS.ListRecords(ctx, state.ZoneUUID.ValueString())
 	if err != nil {
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsNotFound() {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_dns_record") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading DNS records", err.Error())
@@ -160,7 +159,7 @@ func (r *dnsRecordResource) Read(ctx context.Context, req resource.ReadRequest, 
 	}
 
 	if found == nil {
-		resp.State.RemoveResource(ctx)
+		readMissing(ctx, r.client, &resp.State, &resp.Diagnostics, "cubepath_dns_record")
 		return
 	}
 

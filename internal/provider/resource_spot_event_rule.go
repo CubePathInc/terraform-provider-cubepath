@@ -60,7 +60,7 @@ func (r *spotEventRuleResource) Schema(_ context.Context, _ resource.SchemaReque
 		Description: "Sends the spot events (interruption notice, interrupted, interruption risk and interruption " +
 			"cancelled) of the spot instances of the organization, or of one project, to a " +
 			"cubepath_object_storage_event_destination. The destination is the same one used for Object Storage " +
-			"events. Import with the rule UUID.",
+			"events. Import with the rule UUID." + limitedTokenNote,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:   "The UUID of the rule.",
@@ -216,7 +216,7 @@ func (r *spotEventRuleResource) Read(ctx context.Context, req resource.ReadReque
 		return
 	}
 	if rule == nil {
-		resp.State.RemoveResource(ctx)
+		readMissing(ctx, r.client, &resp.State, &resp.Diagnostics, "cubepath_spot_event_rule")
 		return
 	}
 	resp.Diagnostics.Append(mapSpotEventRule(ctx, &state, rule)...)
@@ -267,7 +267,7 @@ func (r *spotEventRuleResource) Delete(ctx context.Context, req resource.DeleteR
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if err := r.client.Spot.DeleteEventRule(ctx, state.ID.ValueString()); err != nil && !isNotFound(err) {
+	if err := deleteGone(r.client, r.client.Spot.DeleteEventRule(ctx, state.ID.ValueString()), "cubepath_spot_event_rule"); err != nil {
 		resp.Diagnostics.AddError("Error deleting spot event rule", err.Error())
 	}
 }

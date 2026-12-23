@@ -443,9 +443,7 @@ func (r *objectStorageBucketLifecycleResource) Read(ctx context.Context, req res
 	}
 	lifecycle, err := r.client.ObjectStorage.GetBucketLifecycle(ctx, state.BucketUUID.ValueString())
 	if err != nil {
-		var apiErr *client.APIError
-		if errors.As(err, &apiErr) && apiErr.IsNotFound() {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_object_storage_bucket_lifecycle") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading the bucket lifecycle rules", err.Error())
@@ -453,7 +451,7 @@ func (r *objectStorageBucketLifecycleResource) Read(ctx context.Context, req res
 	}
 	if len(lifecycle.Rules) == 0 {
 		// The rules were removed outside Terraform
-		resp.State.RemoveResource(ctx)
+		removeAnnounced(ctx, &resp.State)
 		return
 	}
 	state.ID = types.StringValue(state.BucketUUID.ValueString())
@@ -469,8 +467,7 @@ func (r *objectStorageBucketLifecycleResource) Delete(ctx context.Context, req r
 		return
 	}
 	if err := r.client.ObjectStorage.DeleteBucketLifecycle(ctx, state.BucketUUID.ValueString()); err != nil {
-		var apiErr *client.APIError
-		if errors.As(err, &apiErr) && apiErr.IsNotFound() {
+		if err = deleteGone(r.client, err, "cubepath_object_storage_bucket_lifecycle"); err == nil {
 			return
 		}
 		resp.Diagnostics.AddError("Error removing the bucket lifecycle rules", err.Error())

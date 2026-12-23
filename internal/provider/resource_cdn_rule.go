@@ -150,8 +150,7 @@ func (r *cdnRuleResource) Read(ctx context.Context, req resource.ReadRequest, re
 
 	rule, err := r.client.CDN.GetRule(ctx, state.ZoneUUID.ValueString(), state.ID.ValueString())
 	if err != nil {
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsNotFound() {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_cdn_rule") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading CDN rule", err.Error())

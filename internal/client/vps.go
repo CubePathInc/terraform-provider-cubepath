@@ -114,11 +114,12 @@ func (v *VPSService) WaitForVPSStatus(ctx context.Context, vpsID int, targetStat
 		Refresh: func() (interface{}, string, error) {
 			vps, err := v.Get(ctx, vpsID)
 			if err != nil {
-				// If not found and we're waiting for deletion, that's OK
-				if apiErr, ok := err.(*APIError); ok && apiErr.IsNotFound() {
+				// If not found and we're waiting for deletion, that's OK, unless the token is
+				// limited to projects: then it may be outside them, not deleted.
+				if v.client.IsGone(err) {
 					return nil, "deleted", nil
 				}
-				return nil, "", err
+				return nil, "", v.client.NotGone(err)
 			}
 			return vps, vps.Status, nil
 		},
@@ -147,11 +148,12 @@ func (v *VPSService) WaitForVPSDestroy(ctx context.Context, vpsID int, timeout t
 		Refresh: func() (interface{}, string, error) {
 			_, err := v.Get(ctx, vpsID)
 			if err != nil {
-				// If not found, it's deleted
-				if apiErr, ok := err.(*APIError); ok && apiErr.IsNotFound() {
+				// If not found, it's deleted, unless the token is limited to projects: then it
+				// may be outside them, not deleted.
+				if v.client.IsGone(err) {
 					return nil, "deleted", nil
 				}
-				return nil, "", err
+				return nil, "", v.client.NotGone(err)
 			}
 			// Still exists
 			return nil, "deleting", nil

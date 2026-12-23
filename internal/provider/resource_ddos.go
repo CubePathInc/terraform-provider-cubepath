@@ -115,7 +115,7 @@ func (r *ddosProfileResource) Metadata(_ context.Context, req resource.MetadataR
 func (r *ddosProfileResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	attrs := map[string]schema.Attribute{
 		"id": schema.StringAttribute{
-			Description:   "The IP address.",
+			Description:   "The IP address." + limitedTokenNote,
 			Computed:      true,
 			PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 		},
@@ -364,7 +364,7 @@ func (r *ddosProfileResource) Read(ctx context.Context, req resource.ReadRequest
 		return
 	}
 	if !exists {
-		resp.State.RemoveResource(ctx)
+		readMissing(ctx, r.client, &resp.State, &resp.Diagnostics, "cubepath_ddos")
 		return
 	}
 
@@ -467,7 +467,7 @@ func (r *ddosProfileResource) Delete(ctx context.Context, req resource.DeleteReq
 			return
 		}
 	}
-	if err := r.client.DDoS.DeleteProfile(ctx, addr); err != nil && !isNotFound(err) {
+	if err := deleteGone(r.client, r.client.DDoS.DeleteProfile(ctx, addr), "cubepath_ddos"); err != nil {
 		resp.Diagnostics.AddError("Error deleting DDoS protection profile", err.Error())
 	}
 }
@@ -544,7 +544,7 @@ func (r *ddosFirewallRuleResource) Metadata(_ context.Context, req resource.Meta
 func (r *ddosFirewallRuleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	rate := func(desc string) schema.Int64Attribute {
 		return schema.Int64Attribute{
-			Description:   desc + " Only used by actions 60 (packets per second) and 61 (Mbps). Defaults to 0.",
+			Description:   desc + " Only used by actions 60 (packets per second) and 61 (Mbps). Defaults to 0." + limitedTokenNote,
 			Optional:      true,
 			Computed:      true,
 			Default:       int64default.StaticInt64(0),
@@ -654,8 +654,7 @@ func (r *ddosFirewallRuleResource) Read(ctx context.Context, req resource.ReadRe
 
 	rule, err := r.client.DDoS.GetFirewallRule(ctx, state.IPAddress.ValueString(), int(state.RuleID.ValueInt64()))
 	if err != nil {
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_ddos") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading DDoS firewall rule", err.Error())
@@ -675,7 +674,7 @@ func (r *ddosFirewallRuleResource) Delete(ctx context.Context, req resource.Dele
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if err := r.client.DDoS.DeleteFirewallRule(ctx, int(state.RuleID.ValueInt64())); err != nil && !isNotFound(err) {
+	if err := deleteGone(r.client, r.client.DDoS.DeleteFirewallRule(ctx, int(state.RuleID.ValueInt64())), "cubepath_ddos"); err != nil {
 		resp.Diagnostics.AddError("Error deleting DDoS firewall rule", err.Error())
 	}
 }
@@ -738,7 +737,7 @@ func (r *ddosPrefixListResource) Schema(_ context.Context, _ resource.SchemaRequ
 	resp.Schema = schema.Schema{
 		Description: "Manages a DDoS prefix list: a named set of source networks that protection profiles can " +
 			"block or allow (prefix_list_ids). Up to 3 lists per organization and 100 entries per list. " +
-			"Import with the list UUID.",
+			"Import with the list UUID." + limitedTokenNote,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:   "The UUID of the prefix list.",
@@ -790,7 +789,7 @@ func (r *ddosPrefixListResource) syncEntries(ctx context.Context, id string, hav
 	}
 	add, remove := diffStrings(have, want)
 	for _, n := range remove {
-		if err := r.client.DDoS.DeletePrefixListEntry(ctx, id, n); err != nil && !isNotFound(err) {
+		if err := deleteGone(r.client, r.client.DDoS.DeletePrefixListEntry(ctx, id, n), "cubepath_ddos"); err != nil {
 			diags.AddError("Error removing a prefix list entry", err.Error())
 			return
 		}
@@ -834,8 +833,7 @@ func (r *ddosPrefixListResource) Read(ctx context.Context, req resource.ReadRequ
 	}
 
 	if _, err := r.client.DDoS.GetPrefixList(ctx, state.ID.ValueString()); err != nil {
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_ddos") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading DDoS prefix list", err.Error())
@@ -874,7 +872,7 @@ func (r *ddosPrefixListResource) Delete(ctx context.Context, req resource.Delete
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if err := r.client.DDoS.DeletePrefixList(ctx, state.ID.ValueString()); err != nil && !isNotFound(err) {
+	if err := deleteGone(r.client, r.client.DDoS.DeletePrefixList(ctx, state.ID.ValueString()), "cubepath_ddos"); err != nil {
 		resp.Diagnostics.AddError("Error deleting DDoS prefix list", err.Error())
 	}
 }

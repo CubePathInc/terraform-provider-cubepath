@@ -3,12 +3,12 @@
 page_title: "cubepath_ddos_prefix_list Resource - cubepath"
 subcategory: ""
 description: |-
-  Manages a DDoS prefix list: a named set of source networks that protection profiles can block or allow (prefix_list_ids). Up to 3 lists per organization and 100 entries per list. Import with the list UUID.
+  Manages a DDoS prefix list: a named set of source networks that protection profiles can block or allow (prefix_list_ids). Up to 3 lists per organization and 100 entries per list. Import with the list UUID. Needs an API token that is not limited to projects: with a limited token the API answers 403.
 ---
 
 # cubepath_ddos_prefix_list (Resource)
 
-Manages a DDoS prefix list: a named set of source networks that protection profiles can block or allow (prefix_list_ids). Up to 3 lists per organization and 100 entries per list. Import with the list UUID.
+Manages a DDoS prefix list: a named set of source networks that protection profiles can block or allow (prefix_list_ids). Up to 3 lists per organization and 100 entries per list. Import with the list UUID. Needs an API token that is not limited to projects: with a limited token the API answers 403.
 
 
 

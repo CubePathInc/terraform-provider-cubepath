@@ -160,8 +160,7 @@ func (r *lbListenerResource) Read(ctx context.Context, req resource.ReadRequest,
 
 	lb, err := r.client.LoadBalancer.Get(ctx, state.LoadBalancerID.ValueString())
 	if err != nil {
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsNotFound() {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_lb_listener") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading load balancer", err.Error())
@@ -177,7 +176,7 @@ func (r *lbListenerResource) Read(ctx context.Context, req resource.ReadRequest,
 	}
 
 	if found == nil {
-		resp.State.RemoveResource(ctx)
+		readMissing(ctx, r.client, &resp.State, &resp.Diagnostics, "cubepath_lb_listener")
 		return
 	}
 

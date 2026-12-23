@@ -176,8 +176,7 @@ func (r *natGatewayResource) Read(ctx context.Context, req resource.ReadRequest,
 
 	gw, err := r.client.NATGateway.Get(ctx, state.ID.ValueString())
 	if err != nil {
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_nat_gateway") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading NAT gateway", err.Error())
@@ -254,7 +253,7 @@ func (r *natGatewayResource) Delete(ctx context.Context, req resource.DeleteRequ
 	}
 
 	if err := r.client.NATGateway.Delete(ctx, state.ID.ValueString()); err != nil {
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsNotFound() {
+		if err = deleteGone(r.client, err, "cubepath_nat_gateway"); err == nil {
 			return
 		}
 		resp.Diagnostics.AddError("Error deleting NAT gateway", err.Error())

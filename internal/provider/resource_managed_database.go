@@ -357,8 +357,7 @@ func (r *managedDatabaseResource) Read(ctx context.Context, req resource.ReadReq
 
 	md, err := r.client.ManagedDatabases.Get(ctx, state.ID.ValueString())
 	if err != nil {
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_managed_database") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading managed database", err.Error())
@@ -511,7 +510,7 @@ func (r *managedDatabaseResource) Delete(ctx context.Context, req resource.Delet
 		return r.client.ManagedDatabases.Delete(ctx, id)
 	})
 	if err != nil {
-		if isNotFound(err) {
+		if err = deleteGone(r.client, err, "cubepath_managed_database"); err == nil {
 			return
 		}
 		resp.Diagnostics.AddError("Error deleting managed database", err.Error())
@@ -526,10 +525,10 @@ func (r *managedDatabaseResource) Delete(ctx context.Context, req resource.Delet
 		Refresh: func() (interface{}, string, error) {
 			md, err := r.client.ManagedDatabases.Get(ctx, id)
 			if err != nil {
-				if isNotFound(err) {
+				if isGone(r.client, err) {
 					return nil, "deleted", nil
 				}
-				return nil, "", err
+				return nil, "", r.client.NotGone(err)
 			}
 			return md, md.Status, nil
 		},

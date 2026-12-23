@@ -226,8 +226,7 @@ func (r *managedDatabaseTopicResource) Read(ctx context.Context, req resource.Re
 
 	topic, err := r.client.ManagedDatabases.GetTopic(ctx, state.ManagedDatabaseID.ValueString(), state.ID.ValueString())
 	if err != nil {
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_managed_database_kafka") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading topic", err.Error())
@@ -318,7 +317,7 @@ func (r *managedDatabaseTopicResource) Delete(ctx context.Context, req resource.
 
 	err := r.client.ManagedDatabases.DeleteTopic(ctx, mdID, id)
 	if err != nil && !isConflict(err) { // 409: already being deleted
-		if isNotFound(err) {
+		if err = deleteGone(r.client, err, "cubepath_managed_database_kafka"); err == nil {
 			return
 		}
 		resp.Diagnostics.AddError("Error deleting topic", err.Error())
@@ -327,10 +326,10 @@ func (r *managedDatabaseTopicResource) Delete(ctx context.Context, req resource.
 
 	err = waitForObject(ctx, []string{"deleting", "active", "pending"}, []string{"deleted"}, func() (string, error) {
 		status, err := topicStatusRefresh(ctx, r.client, mdID, id)()
-		if isNotFound(err) {
+		if isGone(r.client, err) {
 			return "deleted", nil
 		}
-		return status, err
+		return status, r.client.NotGone(err)
 	})
 	if err != nil {
 		resp.Diagnostics.AddError("Error waiting for the topic to be deleted", err.Error())
@@ -515,8 +514,7 @@ func (r *managedDatabaseACLResource) Read(ctx context.Context, req resource.Read
 
 	acl, err := r.client.ManagedDatabases.GetACL(ctx, state.ManagedDatabaseID.ValueString(), state.ID.ValueString())
 	if err != nil {
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_managed_database_kafka") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading ACL rule", err.Error())
@@ -540,7 +538,7 @@ func (r *managedDatabaseACLResource) Delete(ctx context.Context, req resource.De
 
 	err := r.client.ManagedDatabases.DeleteACL(ctx, mdID, id)
 	if err != nil && !isConflict(err) { // 409: already being deleted
-		if isNotFound(err) {
+		if err = deleteGone(r.client, err, "cubepath_managed_database_kafka"); err == nil {
 			return
 		}
 		resp.Diagnostics.AddError("Error deleting ACL rule", err.Error())
@@ -549,10 +547,10 @@ func (r *managedDatabaseACLResource) Delete(ctx context.Context, req resource.De
 
 	err = waitForObject(ctx, []string{"deleting", "active", "pending"}, []string{"deleted"}, func() (string, error) {
 		status, err := aclStatusRefresh(ctx, r.client, mdID, id)()
-		if isNotFound(err) {
+		if isGone(r.client, err) {
 			return "deleted", nil
 		}
-		return status, err
+		return status, r.client.NotGone(err)
 	})
 	if err != nil {
 		resp.Diagnostics.AddError("Error waiting for the ACL rule to be deleted", err.Error())

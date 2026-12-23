@@ -60,7 +60,7 @@ func (r *objectStorageEventDestinationResource) Schema(_ context.Context, _ reso
 			"when the destination is created and is kept in the Terraform state (marked sensitive): protect " +
 			"your state. Import with the destination UUID " +
 			"(terraform import cubepath_object_storage_event_destination.example <uuid>); an imported " +
-			"destination has no url nor signing_secret in the state.",
+			"destination has no url nor signing_secret in the state." + limitedTokenNote,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:   "The UUID of the destination.",
@@ -210,15 +210,14 @@ func (r *objectStorageEventDestinationResource) Read(ctx context.Context, req re
 	}
 	dest, err := r.client.ObjectStorage.GetEventDestination(ctx, state.ID.ValueString())
 	if err != nil {
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_object_storage_event_destination") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading Object Storage event destination", err.Error())
 		return
 	}
 	if dest.Status == "deleted" {
-		resp.State.RemoveResource(ctx)
+		removeAnnounced(ctx, &resp.State)
 		return
 	}
 	mapEventDestination(&state, dest)
@@ -277,7 +276,8 @@ func (r *objectStorageEventDestinationResource) Delete(ctx context.Context, req 
 	err := retryWhile(ctx, accessKeyTimeout, bucketPollInterval, destinationHasRules, func() error {
 		return r.client.ObjectStorage.DeleteEventDestination(ctx, state.ID.ValueString())
 	})
-	if err != nil && !isNotFound(err) {
+	err = deleteGone(r.client, err, "cubepath_object_storage_event_destination")
+	if err != nil {
 		resp.Diagnostics.AddError("Error deleting Object Storage event destination", err.Error())
 	}
 }

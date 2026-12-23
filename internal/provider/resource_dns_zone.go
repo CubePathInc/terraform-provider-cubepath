@@ -186,8 +186,7 @@ func (r *dnsZoneResource) Read(ctx context.Context, req resource.ReadRequest, re
 
 	zone, err := r.client.DNS.GetZone(ctx, state.ID.ValueString())
 	if err != nil {
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_dns_zone") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading DNS zone", err.Error())

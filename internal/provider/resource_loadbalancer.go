@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -212,8 +213,7 @@ func (r *loadBalancerResource) Read(ctx context.Context, req resource.ReadReques
 
 	lb, err := r.client.LoadBalancer.Get(ctx, state.ID.ValueString())
 	if err != nil {
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsNotFound() {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_loadbalancer") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading load balancer", err.Error())
@@ -297,7 +297,7 @@ func (r *loadBalancerResource) Delete(ctx context.Context, req resource.DeleteRe
 		if err == nil {
 			return
 		}
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.StatusCode == 400 {
+		if apiErr := new(client.APIError); errors.As(err, &apiErr) && apiErr.StatusCode == 400 {
 			time.Sleep(10 * time.Second)
 			continue
 		}

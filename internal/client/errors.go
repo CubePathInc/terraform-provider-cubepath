@@ -32,6 +32,11 @@ func (e *APIError) IsNotFound() bool {
 	return e.StatusCode == http.StatusNotFound
 }
 
+// IsForbidden returns true if the error is a 403 Forbidden
+func (e *APIError) IsForbidden() bool {
+	return e.StatusCode == http.StatusForbidden
+}
+
 // IsConflict returns true if the error is a 409 Conflict
 func (e *APIError) IsConflict() bool {
 	return e.StatusCode == http.StatusConflict

@@ -193,10 +193,10 @@ func (b *BaremetalService) WaitForBaremetalStatus(ctx context.Context, baremetal
 		Refresh: func() (interface{}, string, error) {
 			baremetal, err := b.Get(ctx, baremetalRef)
 			if err != nil {
-				if apiErr, ok := err.(*APIError); ok && apiErr.IsNotFound() {
+				if b.client.IsGone(err) {
 					return nil, "deleted", nil
 				}
-				return nil, "", err
+				return nil, "", b.client.NotGone(err)
 			}
 			return baremetal, baremetal.Status, nil
 		},

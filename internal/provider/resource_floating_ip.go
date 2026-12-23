@@ -61,7 +61,7 @@ func (r *floatingIPResource) Metadata(_ context.Context, req resource.MetadataRe
 
 func (r *floatingIPResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages a floating IP address on CubePath Cloud.",
+		Description: "Manages a floating IP address on CubePath Cloud." + limitedTokenNote,
 		// Version 1: assign_baremetal_id is the server uuid (a string); it was the number.
 		Version: 1,
 		Attributes: map[string]schema.Attribute{
@@ -196,8 +196,7 @@ func (r *floatingIPResource) Read(ctx context.Context, req resource.ReadRequest,
 
 	ip, err := r.client.FloatingIPs.GetByAddress(ctx, state.Address.ValueString())
 	if err != nil {
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsNotFound() {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_floating_ip") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading floating IP", err.Error())

@@ -123,7 +123,7 @@ func (d *transcoderJobDataSource) Metadata(_ context.Context, req datasource.Met
 func (d *transcoderJobDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Reads a Video Transcoder job: status, progress and the files it produced. Jobs are submitted " +
-			"with the API, the CLI or the SDKs; Terraform only reads them.",
+			"with the API, the CLI or the SDKs; Terraform only reads them." + limitedTokenNote,
 		Attributes: transcoderJobAttributes(true),
 	}
 }
@@ -172,7 +172,7 @@ func (d *transcoderJobsDataSource) Metadata(_ context.Context, req datasource.Me
 
 func (d *transcoderJobsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Lists Video Transcoder jobs, newest first.",
+		Description: "Lists Video Transcoder jobs, newest first." + limitedTokenNote,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{Description: "Placeholder identifier.", Computed: true},
 			"batch_id": schema.StringAttribute{

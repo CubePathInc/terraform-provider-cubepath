@@ -51,7 +51,7 @@ func (d *ddosProtectedIPsDataSource) Metadata(_ context.Context, req datasource.
 func (d *ddosProtectedIPsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Lists the organization's IP addresses with Premium DDoS protection, the ones a " +
-			"cubepath_ddos_protection_profile can be set on. IPv4 subnets are expanded to their addresses.",
+			"cubepath_ddos_protection_profile can be set on. IPv4 subnets are expanded to their addresses." + limitedTokenNote,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{Description: "Placeholder identifier.", Computed: true},
 			"ips": schema.ListNestedAttribute{
@@ -141,7 +141,7 @@ func (d *ddosCountriesDataSource) Metadata(_ context.Context, req datasource.Met
 
 func (d *ddosCountriesDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Lists the countries available for DDoS geo-blocking (countries of cubepath_ddos_protection_profile).",
+		Description: "Lists the countries available for DDoS geo-blocking (countries of cubepath_ddos_protection_profile)." + limitedTokenNote,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{Description: "Placeholder identifier.", Computed: true},
 			"countries": schema.ListNestedAttribute{
@@ -207,7 +207,7 @@ func (d *ddosASNsDataSource) Metadata(_ context.Context, req datasource.Metadata
 
 func (d *ddosASNsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Searches the ASNs available for DDoS ASN filtering (asns of cubepath_ddos_protection_profile).",
+		Description: "Searches the ASNs available for DDoS ASN filtering (asns of cubepath_ddos_protection_profile)." + limitedTokenNote,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{Description: "Placeholder identifier.", Computed: true},
 			"search": schema.StringAttribute{

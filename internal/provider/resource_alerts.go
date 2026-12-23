@@ -142,7 +142,7 @@ func (r *alertChannelResource) Schema(_ context.Context, _ resource.SchemaReques
 			"routing_key (pagerduty), bot_token and chat_id (telegram). The API never returns a secret after it is " +
 			"set, only a masked tail, so the provider keeps the value from the configuration and shows a " +
 			"difference when the masked tail changed outside Terraform. Import with the channel ID " +
-			"(secrets import empty; the first apply sends them again).",
+			"(secrets import empty; the first apply sends them again)." + limitedTokenNote,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:   "The ID of the channel.",
@@ -335,8 +335,7 @@ func (r *alertChannelResource) Read(ctx context.Context, req resource.ReadReques
 
 	ch, err := r.client.Alerts.GetChannel(ctx, state.ID.ValueString())
 	if err != nil {
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_alerts") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading alert channel", err.Error())
@@ -377,7 +376,7 @@ func (r *alertChannelResource) Delete(ctx context.Context, req resource.DeleteRe
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if err := r.client.Alerts.DeleteChannel(ctx, state.ID.ValueString()); err != nil && !isNotFound(err) {
+	if err := deleteGone(r.client, r.client.Alerts.DeleteChannel(ctx, state.ID.ValueString()), "cubepath_alerts"); err != nil {
 		resp.Diagnostics.AddError("Error deleting alert channel", err.Error())
 	}
 }
@@ -496,7 +495,9 @@ func (r *alertRuleResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			"a threshold for a sustained time, or when the resource gets into a bad state. What can be watched, " +
 			"with the unit and range of each signal, is listed by the alert catalog of the API " +
 			"(GET /triggers/catalog, or `cubecli alert catalog`). The API checks the target, the signal and the " +
-			"condition when the rule is applied. Import with the rule ID.",
+			"condition when the rule is applied. Import with the rule ID. A token limited to projects cannot list the " +
+			"notification channels of the organization, so `channel_ids` must be known beforehand: create the channels " +
+			"with a token that is not limited (cubepath_alert_channel) and pass their IDs.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:   "The ID of the rule.",
@@ -664,8 +665,7 @@ func (r *alertRuleResource) Read(ctx context.Context, req resource.ReadRequest, 
 
 	rule, err := r.client.Alerts.GetRule(ctx, state.ID.ValueString())
 	if err != nil {
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_alerts") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading alert rule", err.Error())
@@ -727,7 +727,7 @@ func (r *alertRuleResource) Delete(ctx context.Context, req resource.DeleteReque
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if err := r.client.Alerts.DeleteRule(ctx, state.ID.ValueString()); err != nil && !isNotFound(err) {
+	if err := deleteGone(r.client, r.client.Alerts.DeleteRule(ctx, state.ID.ValueString()), "cubepath_alerts"); err != nil {
 		resp.Diagnostics.AddError("Error deleting alert rule", err.Error())
 	}
 }

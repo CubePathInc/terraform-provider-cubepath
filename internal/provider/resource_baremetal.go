@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -455,7 +456,7 @@ func (r *baremetalResource) Read(ctx context.Context, req resource.ReadRequest, 
 		// A baremetal that is not found is an error, never RemoveResource: the next
 		// plan would see the resource as missing and buy another server. If the
 		// server was cancelled on purpose, remove it with terraform state rm.
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsNotFound() {
+		if apiErr := new(client.APIError); errors.As(err, &apiErr) && apiErr.IsNotFound() {
 			resp.Diagnostics.AddError(
 				"Baremetal not found",
 				"Baremetal "+state.ID.ValueString()+" was not found in any project of this organization. "+
@@ -758,7 +759,7 @@ func (r *baremetalResource) applyInPlaceChanges(ctx context.Context, id string, 
 		}
 		add, remove := diffInts(have, want)
 		for _, key := range remove {
-			if err := r.client.Baremetal.RemoveSSHKey(ctx, id, int(key)); err != nil && !isNotFound(err) {
+			if err := deleteGone(r.client, r.client.Baremetal.RemoveSSHKey(ctx, id, int(key)), "cubepath_baremetal"); err != nil {
 				diags.AddError("Error removing SSH key from Baremetal", err.Error())
 				return
 			}

@@ -3,12 +3,12 @@
 page_title: "cubepath_transcoder_job Data Source - cubepath"
 subcategory: ""
 description: |-
-  Reads a Video Transcoder job: status, progress and the files it produced. Jobs are submitted with the API, the CLI or the SDKs; Terraform only reads them.
+  Reads a Video Transcoder job: status, progress and the files it produced. Jobs are submitted with the API, the CLI or the SDKs; Terraform only reads them. Needs an API token that is not limited to projects: with a limited token the API answers 403.
 ---
 
 # cubepath_transcoder_job (Data Source)
 
-Reads a Video Transcoder job: status, progress and the files it produced. Jobs are submitted with the API, the CLI or the SDKs; Terraform only reads them.
+Reads a Video Transcoder job: status, progress and the files it produced. Jobs are submitted with the API, the CLI or the SDKs; Terraform only reads them. Needs an API token that is not limited to projects: with a limited token the API answers 403.
 
 
 

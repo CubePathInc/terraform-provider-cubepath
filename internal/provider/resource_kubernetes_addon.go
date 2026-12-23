@@ -155,7 +155,7 @@ func (r *kubernetesAddonResource) Create(ctx context.Context, req resource.Creat
 		if err == nil {
 			break
 		}
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsConflict() {
+		if isConflict(err) {
 			time.Sleep(15 * time.Second)
 			continue
 		}
@@ -190,8 +190,7 @@ func (r *kubernetesAddonResource) Read(ctx context.Context, req resource.ReadReq
 
 	installed, err := r.client.Kubernetes.ListInstalledAddons(ctx, state.ClusterID.ValueString())
 	if err != nil {
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsNotFound() {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_kubernetes_addon") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading installed addons", err.Error())
@@ -208,7 +207,7 @@ func (r *kubernetesAddonResource) Read(ctx context.Context, req resource.ReadReq
 	}
 
 	if found == nil {
-		resp.State.RemoveResource(ctx)
+		readMissing(ctx, r.client, &resp.State, &resp.Diagnostics, "cubepath_kubernetes_addon")
 		return
 	}
 
@@ -236,14 +235,12 @@ func (r *kubernetesAddonResource) Delete(ctx context.Context, req resource.Delet
 		if err == nil {
 			return
 		}
-		if apiErr, ok := err.(*client.APIError); ok {
-			if apiErr.IsNotFound() {
-				return
-			}
-			if apiErr.IsConflict() {
-				time.Sleep(15 * time.Second)
-				continue
-			}
+		if err = deleteGone(r.client, err, "cubepath_kubernetes_addon"); err == nil {
+			return
+		}
+		if isConflict(err) {
+			time.Sleep(15 * time.Second)
+			continue
 		}
 		break
 	}

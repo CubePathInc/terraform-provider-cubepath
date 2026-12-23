@@ -312,16 +312,11 @@ func (k *KubernetesService) WaitForClusterDestroy(ctx context.Context, uuid stri
 		Refresh: func() (interface{}, string, error) {
 			_, err := k.Get(ctx, uuid)
 			if err != nil {
-				if apiErr, ok := err.(*APIError); ok && apiErr.IsNotFound() {
+				// errors.As sees the API error through the wrapping of Get
+				if k.client.IsGone(err) {
 					return nil, "deleted", nil
 				}
-				// Unwrap to check inner error
-				if wrapped, ok := err.(interface{ Unwrap() error }); ok {
-					if apiErr, ok := wrapped.Unwrap().(*APIError); ok && apiErr.IsNotFound() {
-						return nil, "deleted", nil
-					}
-				}
-				return nil, "", err
+				return nil, "", k.client.NotGone(err)
 			}
 			return nil, "deleting", nil
 		},

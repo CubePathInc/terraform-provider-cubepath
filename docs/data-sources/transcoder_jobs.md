@@ -3,12 +3,12 @@
 page_title: "cubepath_transcoder_jobs Data Source - cubepath"
 subcategory: ""
 description: |-
-  Lists Video Transcoder jobs, newest first.
+  Lists Video Transcoder jobs, newest first. Needs an API token that is not limited to projects: with a limited token the API answers 403.
 ---
 
 # cubepath_transcoder_jobs (Data Source)
 
-Lists Video Transcoder jobs, newest first.
+Lists Video Transcoder jobs, newest first. Needs an API token that is not limited to projects: with a limited token the API answers 403.
 
 
 

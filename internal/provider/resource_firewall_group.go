@@ -236,9 +236,7 @@ func (r *firewallGroupResource) Read(ctx context.Context, req resource.ReadReque
 	// Get firewall group from API
 	group, err := r.client.Firewall.Get(ctx, id)
 	if err != nil {
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsNotFound() {
-			// Resource no longer exists
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_firewall_group") {
 			return
 		}
 		resp.Diagnostics.AddError(

@@ -198,8 +198,7 @@ func (r *networkResource) Read(ctx context.Context, req resource.ReadRequest, re
 
 	network, err := r.client.Networks.Get(ctx, id)
 	if err != nil {
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsNotFound() {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_network") {
 			return
 		}
 

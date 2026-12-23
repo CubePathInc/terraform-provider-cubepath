@@ -3,12 +3,12 @@
 page_title: "cubepath_alert_rule Resource - cubepath"
 subcategory: ""
 description: |-
-  Manages a Cloud Alerts rule: notifies the given channels when a signal of a resource crosses a threshold for a sustained time, or when the resource gets into a bad state. What can be watched, with the unit and range of each signal, is listed by the alert catalog of the API (GET /triggers/catalog, or `cubecli alert catalog`). The API checks the target, the signal and the condition when the rule is applied. Import with the rule ID.
+  Manages a Cloud Alerts rule: notifies the given channels when a signal of a resource crosses a threshold for a sustained time, or when the resource gets into a bad state. What can be watched, with the unit and range of each signal, is listed by the alert catalog of the API (GET /triggers/catalog, or `cubecli alert catalog`). The API checks the target, the signal and the condition when the rule is applied. Import with the rule ID. A token limited to projects cannot list the notification channels of the organization, so `channel_ids` must be known beforehand: create the channels with a token that is not limited (cubepath_alert_channel) and pass their IDs.
 ---
 
 # cubepath_alert_rule (Resource)
 
-Manages a Cloud Alerts rule: notifies the given channels when a signal of a resource crosses a threshold for a sustained time, or when the resource gets into a bad state. What can be watched, with the unit and range of each signal, is listed by the alert catalog of the API (GET /triggers/catalog, or `cubecli alert catalog`). The API checks the target, the signal and the condition when the rule is applied. Import with the rule ID.
+Manages a Cloud Alerts rule: notifies the given channels when a signal of a resource crosses a threshold for a sustained time, or when the resource gets into a bad state. What can be watched, with the unit and range of each signal, is listed by the alert catalog of the API (GET /triggers/catalog, or `cubecli alert catalog`). The API checks the target, the signal and the condition when the rule is applied. Import with the rule ID. A token limited to projects cannot list the notification channels of the organization, so `channel_ids` must be known beforehand: create the channels with a token that is not limited (cubepath_alert_channel) and pass their IDs.
 
 ## Example Usage
 

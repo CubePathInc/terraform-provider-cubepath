@@ -3,12 +3,12 @@
 page_title: "cubepath_ssh_key Resource - cubepath"
 subcategory: ""
 description: |-
-  Manages an SSH key on CubePath Cloud.
+  Manages an SSH key on CubePath Cloud. With a token limited to projects the key can be created and deleted (only the keys that the creator of the token created), but not renamed: the API answers 403 to a rename, so change `name` with a token that is not limited or create a new key.
 ---
 
 # cubepath_ssh_key (Resource)
 
-Manages an SSH key on CubePath Cloud.
+Manages an SSH key on CubePath Cloud. With a token limited to projects the key can be created and deleted (only the keys that the creator of the token created), but not renamed: the API answers 403 to a rename, so change `name` with a token that is not limited or create a new key.
 
 
 

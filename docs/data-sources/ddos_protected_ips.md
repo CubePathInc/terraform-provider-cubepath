@@ -3,12 +3,12 @@
 page_title: "cubepath_ddos_protected_ips Data Source - cubepath"
 subcategory: ""
 description: |-
-  Lists the organization's IP addresses with Premium DDoS protection, the ones a cubepath_ddos_protection_profile can be set on. IPv4 subnets are expanded to their addresses.
+  Lists the organization's IP addresses with Premium DDoS protection, the ones a cubepath_ddos_protection_profile can be set on. IPv4 subnets are expanded to their addresses. Needs an API token that is not limited to projects: with a limited token the API answers 403.
 ---
 
 # cubepath_ddos_protected_ips (Data Source)
 
-Lists the organization's IP addresses with Premium DDoS protection, the ones a cubepath_ddos_protection_profile can be set on. IPv4 subnets are expanded to their addresses.
+Lists the organization's IP addresses with Premium DDoS protection, the ones a cubepath_ddos_protection_profile can be set on. IPv4 subnets are expanded to their addresses. Needs an API token that is not limited to projects: with a limited token the API answers 403.
 
 
 

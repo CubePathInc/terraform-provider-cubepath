@@ -514,8 +514,7 @@ func (r *cdnOriginResource) Read(ctx context.Context, req resource.ReadRequest, 
 
 	origins, err := r.client.CDN.ListOrigins(ctx, state.ZoneUUID.ValueString())
 	if err != nil {
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsNotFound() {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_cdn_origin") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading CDN origins", err.Error())
@@ -531,7 +530,7 @@ func (r *cdnOriginResource) Read(ctx context.Context, req resource.ReadRequest, 
 	}
 
 	if found == nil {
-		resp.State.RemoveResource(ctx)
+		readMissing(ctx, r.client, &resp.State, &resp.Diagnostics, "cubepath_cdn_origin")
 		return
 	}
 

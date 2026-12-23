@@ -191,8 +191,7 @@ func (r *dnsHealthCheckResource) Read(ctx context.Context, req resource.ReadRequ
 
 	hc, err := r.client.DNS.GetHealthCheck(ctx, state.ZoneUUID.ValueString(), state.RecordUUID.ValueString())
 	if err != nil {
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_dns_health_check") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading DNS health check", err.Error())
@@ -244,7 +243,8 @@ func (r *dnsHealthCheckResource) Delete(ctx context.Context, req resource.Delete
 		return
 	}
 	err := r.client.DNS.DeleteHealthCheck(ctx, state.ZoneUUID.ValueString(), state.RecordUUID.ValueString())
-	if err != nil && !isNotFound(err) {
+	err = deleteGone(r.client, err, "cubepath_dns_health_check")
+	if err != nil {
 		resp.Diagnostics.AddError("Error deleting DNS health check", err.Error())
 	}
 }

@@ -149,8 +149,7 @@ func (r *networkRouteResource) Read(ctx context.Context, req resource.ReadReques
 
 	routes, err := r.client.NetworkRoutes.List(ctx, networkID)
 	if err != nil {
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsNotFound() {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_network_route") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading network routes", err.Error())
@@ -165,8 +164,8 @@ func (r *networkRouteResource) Read(ctx context.Context, req resource.ReadReques
 		}
 	}
 
-	// Route not found in list — remove from state
-	resp.State.RemoveResource(ctx)
+	// The route is not in the list of its network
+	readMissing(ctx, r.client, &resp.State, &resp.Diagnostics, "cubepath_network_route")
 }
 
 func (r *networkRouteResource) Update(_ context.Context, _ resource.UpdateRequest, _ *resource.UpdateResponse) {
@@ -187,7 +186,7 @@ func (r *networkRouteResource) Delete(ctx context.Context, req resource.DeleteRe
 	routeID := state.ID.ValueString()
 
 	if err := r.client.NetworkRoutes.Delete(ctx, networkID, routeID); err != nil {
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsNotFound() {
+		if err = deleteGone(r.client, err, "cubepath_network_route"); err == nil {
 			return
 		}
 		resp.Diagnostics.AddError("Error deleting network route", err.Error())

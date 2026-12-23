@@ -3,12 +3,12 @@
 page_title: "cubepath_spot_event_rule Resource - cubepath"
 subcategory: ""
 description: |-
-  Sends the spot events (interruption notice, interrupted, interruption risk and interruption cancelled) of the spot instances of the organization, or of one project, to a cubepath_object_storage_event_destination. The destination is the same one used for Object Storage events. Import with the rule UUID.
+  Sends the spot events (interruption notice, interrupted, interruption risk and interruption cancelled) of the spot instances of the organization, or of one project, to a cubepath_object_storage_event_destination. The destination is the same one used for Object Storage events. Import with the rule UUID. Needs an API token that is not limited to projects: with a limited token the API answers 403.
 ---
 
 # cubepath_spot_event_rule (Resource)
 
-Sends the spot events (interruption notice, interrupted, interruption risk and interruption cancelled) of the spot instances of the organization, or of one project, to a cubepath_object_storage_event_destination. The destination is the same one used for Object Storage events. Import with the rule UUID.
+Sends the spot events (interruption notice, interrupted, interruption risk and interruption cancelled) of the spot instances of the organization, or of one project, to a cubepath_object_storage_event_destination. The destination is the same one used for Object Storage events. Import with the rule UUID. Needs an API token that is not limited to projects: with a limited token the API answers 403.
 
 ## Example Usage
 

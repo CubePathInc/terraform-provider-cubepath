@@ -3,12 +3,12 @@
 page_title: "cubepath_floating_ip Resource - cubepath"
 subcategory: ""
 description: |-
-  Manages a floating IP address on CubePath Cloud.
+  Manages a floating IP address on CubePath Cloud. Needs an API token that is not limited to projects: with a limited token the API answers 403.
 ---
 
 # cubepath_floating_ip (Resource)
 
-Manages a floating IP address on CubePath Cloud.
+Manages a floating IP address on CubePath Cloud. Needs an API token that is not limited to projects: with a limited token the API answers 403.
 
 
 

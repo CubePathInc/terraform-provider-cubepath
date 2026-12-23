@@ -644,15 +644,14 @@ func (r *objectStorageReplicationResource) Read(ctx context.Context, req resourc
 	}
 	repl, err := r.client.ObjectStorage.GetReplication(ctx, state.ID.ValueString())
 	if err != nil {
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_object_storage_replication") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading Object Storage replication", err.Error())
 		return
 	}
 	if repl.Status == "deleting" {
-		resp.State.RemoveResource(ctx)
+		removeAnnounced(ctx, &resp.State)
 		return
 	}
 	r.mapToState(ctx, &state, repl, &resp.Diagnostics)
@@ -700,7 +699,7 @@ func (r *objectStorageReplicationResource) Delete(ctx context.Context, req resou
 		return r.client.ObjectStorage.DeleteReplication(ctx, id)
 	})
 	if err != nil {
-		if isNotFound(err) {
+		if err = deleteGone(r.client, err, "cubepath_object_storage_replication"); err == nil {
 			return
 		}
 		// Any other 409: it is already being removed, just wait for it.
@@ -718,10 +717,10 @@ func (r *objectStorageReplicationResource) Delete(ctx context.Context, req resou
 		Refresh: func() (interface{}, string, error) {
 			repl, err := r.client.ObjectStorage.GetReplication(ctx, id)
 			if err != nil {
-				if isNotFound(err) {
+				if isGone(r.client, err) {
 					return struct{}{}, "deleted", nil
 				}
-				return nil, "", err
+				return nil, "", r.client.NotGone(err)
 			}
 			return repl, repl.Status, nil
 		},

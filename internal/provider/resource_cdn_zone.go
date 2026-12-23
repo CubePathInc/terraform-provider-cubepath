@@ -456,8 +456,7 @@ func (r *cdnZoneResource) Read(ctx context.Context, req resource.ReadRequest, re
 
 	zone, err := r.client.CDN.GetZone(ctx, state.ID.ValueString())
 	if err != nil {
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_cdn_zone") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading CDN zone", err.Error())

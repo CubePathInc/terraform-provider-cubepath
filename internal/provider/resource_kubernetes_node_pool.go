@@ -212,7 +212,7 @@ func (r *kubernetesNodePoolResource) Create(ctx context.Context, req resource.Cr
 		if err == nil {
 			break
 		}
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsConflict() {
+		if isConflict(err) {
 			time.Sleep(15 * time.Second)
 			continue
 		}
@@ -243,8 +243,7 @@ func (r *kubernetesNodePoolResource) Read(ctx context.Context, req resource.Read
 
 	pool, err := r.client.Kubernetes.GetNodePool(ctx, state.ClusterID.ValueString(), state.ID.ValueString())
 	if err != nil {
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsNotFound() {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_kubernetes_node_pool") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading node pool", err.Error())
@@ -333,14 +332,12 @@ func (r *kubernetesNodePoolResource) Delete(ctx context.Context, req resource.De
 		if err == nil {
 			return
 		}
-		if apiErr, ok := err.(*client.APIError); ok {
-			if apiErr.IsNotFound() {
-				return
-			}
-			if apiErr.IsConflict() {
-				time.Sleep(15 * time.Second)
-				continue
-			}
+		if err = deleteGone(r.client, err, "cubepath_kubernetes_node_pool"); err == nil {
+			return
+		}
+		if isConflict(err) {
+			time.Sleep(15 * time.Second)
+			continue
 		}
 		break
 	}

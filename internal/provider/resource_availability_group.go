@@ -177,14 +177,13 @@ func (r *availabilityGroupResource) Read(ctx context.Context, req resource.ReadR
 	}
 
 	if state.ID.IsNull() || state.ID.IsUnknown() || state.ID.ValueString() == "" {
-		resp.State.RemoveResource(ctx)
+		removeAnnounced(ctx, &resp.State)
 		return
 	}
 
 	group, err := r.client.AvailabilityGroups.Get(ctx, state.ID.ValueString())
 	if err != nil {
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_availability_group") {
 			return
 		}
 		resp.Diagnostics.AddError(

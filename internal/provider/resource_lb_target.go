@@ -191,8 +191,7 @@ func (r *lbTargetResource) Read(ctx context.Context, req resource.ReadRequest, r
 
 	found, err := r.find(ctx, &state)
 	if err != nil {
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_lb_target") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading load balancer target", err.Error())
@@ -243,7 +242,8 @@ func (r *lbTargetResource) Delete(ctx context.Context, req resource.DeleteReques
 	err := lbRetry(ctx, func() error {
 		return r.client.LoadBalancer.RemoveTarget(ctx, state.LoadBalancerID.ValueString(), state.ListenerID.ValueString(), state.ID.ValueString())
 	})
-	if err != nil && !isNotFound(err) {
+	err = deleteGone(r.client, err, "cubepath_lb_target")
+	if err != nil {
 		resp.Diagnostics.AddError("Error removing load balancer target", err.Error())
 	}
 }
@@ -446,15 +446,14 @@ func (r *lbHealthCheckResource) Read(ctx context.Context, req resource.ReadReque
 
 	hc, err := r.client.LoadBalancer.GetHealthCheck(ctx, state.LoadBalancerID.ValueString(), state.ListenerID.ValueString())
 	if err != nil {
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_lb_target") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading load balancer health check", err.Error())
 		return
 	}
 	if hc == nil {
-		resp.State.RemoveResource(ctx)
+		removeAnnounced(ctx, &resp.State)
 		return
 	}
 	state.ID = types.StringValue(state.LoadBalancerID.ValueString() + "/" + state.ListenerID.ValueString())
@@ -499,7 +498,8 @@ func (r *lbHealthCheckResource) Delete(ctx context.Context, req resource.DeleteR
 	err := lbRetry(ctx, func() error {
 		return r.client.LoadBalancer.DeleteHealthCheck(ctx, state.LoadBalancerID.ValueString(), state.ListenerID.ValueString())
 	})
-	if err != nil && !isNotFound(err) {
+	err = deleteGone(r.client, err, "cubepath_lb_target")
+	if err != nil {
 		resp.Diagnostics.AddError("Error deleting load balancer health check", err.Error())
 	}
 }

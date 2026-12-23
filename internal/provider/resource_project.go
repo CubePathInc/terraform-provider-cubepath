@@ -47,7 +47,7 @@ func (r *projectResource) Metadata(_ context.Context, req resource.MetadataReque
 // Schema defines the schema for the resource.
 func (r *projectResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages a project on CubePath Cloud. Projects are used to organize and group resources.",
+		Description: "Manages a project on CubePath Cloud. Projects are used to organize and group resources." + limitedTokenNote,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description: "The unique identifier of the project.",
@@ -148,8 +148,7 @@ func (r *projectResource) Read(ctx context.Context, req resource.ReadRequest, re
 	// Get refreshed project value
 	projectResp, err := r.client.Projects.Get(ctx, id)
 	if err != nil {
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsNotFound() {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_project") {
 			return
 		}
 

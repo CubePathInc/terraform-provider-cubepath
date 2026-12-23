@@ -37,8 +37,10 @@ type fakeCubepathAPI struct {
 	targets   []map[string]any
 	rules     map[string]map[string]any
 	fipBM     string // uuid the floating IP is assigned to, "" when unassigned
-	requests  []string
-	counter   int
+	// limited makes every answer carry X-CubePath-Limited: projects, as for a token limited to projects.
+	limited  bool
+	requests []string
+	counter  int
 }
 
 func newFakeCubepathAPI(t *testing.T) (*fakeCubepathAPI, *httptest.Server) {
@@ -96,6 +98,9 @@ func (f *fakeCubepathAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	write := func(status int, v any) {
 		w.Header().Set("Content-Type", "application/json")
+		if f.limited {
+			w.Header().Set("X-CubePath-Limited", "projects")
+		}
 		w.WriteHeader(status)
 		_ = json.NewEncoder(w).Encode(v)
 	}

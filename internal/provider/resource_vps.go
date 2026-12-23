@@ -545,8 +545,7 @@ func (r *vpsResource) Read(ctx context.Context, req resource.ReadRequest, resp *
 
 	vps, err := r.client.VPS.Get(ctx, id)
 	if err != nil {
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsNotFound() {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_vps") {
 			return
 		}
 
@@ -1027,7 +1026,7 @@ func (r *vpsResource) applyInPlaceChanges(ctx context.Context, id int, plan, pri
 
 		if !plan.AvailabilityGroupUUID.IsUnknown() && !plan.AvailabilityGroupUUID.Equal(prior.AvailabilityGroupUUID) {
 			if old := prior.AvailabilityGroupUUID.ValueString(); old != "" {
-				if err := r.client.AvailabilityGroups.RemoveVPS(ctx, old, id); err != nil && !isNotFound(err) {
+				if err := deleteGone(r.client, r.client.AvailabilityGroups.RemoveVPS(ctx, old, id), "cubepath_vps"); err != nil {
 					diags.AddError("Error removing VPS from availability group", err.Error())
 					return
 				}

@@ -3,12 +3,12 @@
 page_title: "cubepath_object_storage_event_destination Resource - cubepath"
 subcategory: ""
 description: |-
-  Manages a destination for Object Storage event notifications: a signed webhook or a Slack or Discord channel of Cloud Alerts. Bucket events reach it through cubepath_object_storage_event_rule resources. The signing secret of a webhook is only returned when the destination is created and is kept in the Terraform state (marked sensitive): protect your state. Import with the destination UUID (terraform import cubepath_object_storage_event_destination.example ); an imported destination has no url nor signing_secret in the state.
+  Manages a destination for Object Storage event notifications: a signed webhook or a Slack or Discord channel of Cloud Alerts. Bucket events reach it through cubepath_object_storage_event_rule resources. The signing secret of a webhook is only returned when the destination is created and is kept in the Terraform state (marked sensitive): protect your state. Import with the destination UUID (terraform import cubepath_object_storage_event_destination.example ); an imported destination has no url nor signing_secret in the state. Needs an API token that is not limited to projects: with a limited token the API answers 403.
 ---
 
 # cubepath_object_storage_event_destination (Resource)
 
-Manages a destination for Object Storage event notifications: a signed webhook or a Slack or Discord channel of Cloud Alerts. Bucket events reach it through cubepath_object_storage_event_rule resources. The signing secret of a webhook is only returned when the destination is created and is kept in the Terraform state (marked sensitive): protect your state. Import with the destination UUID (terraform import cubepath_object_storage_event_destination.example <uuid>); an imported destination has no url nor signing_secret in the state.
+Manages a destination for Object Storage event notifications: a signed webhook or a Slack or Discord channel of Cloud Alerts. Bucket events reach it through cubepath_object_storage_event_rule resources. The signing secret of a webhook is only returned when the destination is created and is kept in the Terraform state (marked sensitive): protect your state. Import with the destination UUID (terraform import cubepath_object_storage_event_destination.example <uuid>); an imported destination has no url nor signing_secret in the state. Needs an API token that is not limited to projects: with a limited token the API answers 403.
 
 
 

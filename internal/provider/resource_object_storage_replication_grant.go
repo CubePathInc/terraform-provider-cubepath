@@ -53,7 +53,7 @@ func (r *objectStorageReplicationGrantResource) Schema(_ context.Context, _ reso
 			"can be revoked until it is used. The token is only returned when the grant is created and is kept in " +
 			"the Terraform state, marked sensitive: protect your state. Every attribute forces a new grant when " +
 			"changed. Destroying it revokes the grant if it was not used; a used grant stays (stop an incoming " +
-			"replication from the panel, the API or cubecli). Grants cannot be imported (the token is not readable).",
+			"replication from the panel, the API or cubecli). Grants cannot be imported (the token is not readable)." + limitedTokenNote,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:   "The UUID of the grant.",
@@ -152,8 +152,7 @@ func (r *objectStorageReplicationGrantResource) Read(ctx context.Context, req re
 	grant, err := r.client.ObjectStorage.GetReplicationGrant(ctx, state.BucketUUID.ValueString(), state.ID.ValueString())
 	if err != nil {
 		// A 404 here is the grant or its bucket gone.
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_object_storage_replication_grant") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading Object Storage replication grant", err.Error())
@@ -161,7 +160,7 @@ func (r *objectStorageReplicationGrantResource) Read(ctx context.Context, req re
 	}
 	// Revoked outside Terraform: plan a new one.
 	if grant.Status == "revoked" {
-		resp.State.RemoveResource(ctx)
+		removeAnnounced(ctx, &resp.State)
 		return
 	}
 	mapGrantToState(&state, grant)
@@ -193,8 +192,9 @@ func (r *objectStorageReplicationGrantResource) Delete(ctx context.Context, req 
 		return
 	}
 	err := r.client.ObjectStorage.DeleteReplicationGrant(ctx, state.ID.ValueString())
+	err = deleteGone(r.client, err, "cubepath_object_storage_replication_grant")
 	switch {
-	case err == nil, isNotFound(err):
+	case err == nil:
 	case isConflict(err):
 		// Used grants cannot be revoked: the replication it created is not affected by this.
 		resp.Diagnostics.AddWarning("Replication grant already used",

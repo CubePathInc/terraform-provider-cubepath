@@ -59,7 +59,7 @@ func (r *objectStorageEventRuleResource) Schema(_ context.Context, _ resource.Sc
 			"matches prefix and suffix to a cubepath_object_storage_event_destination. Rules are applied in the " +
 			"background; Terraform waits until the rule is active. Import with the rule UUID, or " +
 			"<bucket_uuid>/<rule_uuid> to skip the search through every bucket " +
-			"(terraform import cubepath_object_storage_event_rule.example <bucket_uuid>/<rule_uuid>).",
+			"(terraform import cubepath_object_storage_event_rule.example <bucket_uuid>/<rule_uuid>)." + limitedTokenNote,
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:   "The UUID of the rule.",
@@ -231,15 +231,18 @@ func (r *objectStorageEventRuleResource) Read(ctx context.Context, req resource.
 	}
 	rule, err := r.client.ObjectStorage.GetEventRule(ctx, state.BucketUUID.ValueString(), state.ID.ValueString())
 	if err != nil {
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_object_storage_event_rule") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading Object Storage event rule", err.Error())
 		return
 	}
-	if rule == nil || rule.Status == "deleted" {
-		resp.State.RemoveResource(ctx)
+	if rule == nil {
+		readMissing(ctx, r.client, &resp.State, &resp.Diagnostics, "cubepath_object_storage_event_rule")
+		return
+	}
+	if rule.Status == "deleted" {
+		removeAnnounced(ctx, &resp.State)
 		return
 	}
 	resp.Diagnostics.Append(mapEventRule(ctx, &state, rule)...)
@@ -305,7 +308,7 @@ func (r *objectStorageEventRuleResource) Delete(ctx context.Context, req resourc
 		return
 	}
 	bucket, id := state.BucketUUID.ValueString(), state.ID.ValueString()
-	if err := r.client.ObjectStorage.DeleteEventRule(ctx, bucket, id); err != nil && !isNotFound(err) {
+	if err := deleteGone(r.client, r.client.ObjectStorage.DeleteEventRule(ctx, bucket, id), "cubepath_object_storage_event_rule"); err != nil {
 		resp.Diagnostics.AddError("Error deleting Object Storage event rule", err.Error())
 		return
 	}
@@ -319,10 +322,10 @@ func (r *objectStorageEventRuleResource) Delete(ctx context.Context, req resourc
 		Refresh: func() (interface{}, string, error) {
 			rule, err := r.client.ObjectStorage.GetEventRule(ctx, bucket, id)
 			if err != nil {
-				if isNotFound(err) {
+				if isGone(r.client, err) {
 					return struct{}{}, "deleted", nil
 				}
-				return nil, "", err
+				return nil, "", r.client.NotGone(err)
 			}
 			if rule == nil {
 				return struct{}{}, "deleted", nil

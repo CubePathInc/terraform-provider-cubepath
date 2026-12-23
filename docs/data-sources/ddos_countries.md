@@ -3,12 +3,12 @@
 page_title: "cubepath_ddos_countries Data Source - cubepath"
 subcategory: ""
 description: |-
-  Lists the countries available for DDoS geo-blocking (countries of cubepath_ddos_protection_profile).
+  Lists the countries available for DDoS geo-blocking (countries of cubepath_ddos_protection_profile). Needs an API token that is not limited to projects: with a limited token the API answers 403.
 ---
 
 # cubepath_ddos_countries (Data Source)
 
-Lists the countries available for DDoS geo-blocking (countries of cubepath_ddos_protection_profile).
+Lists the countries available for DDoS geo-blocking (countries of cubepath_ddos_protection_profile). Needs an API token that is not limited to projects: with a limited token the API answers 403.
 
 
 

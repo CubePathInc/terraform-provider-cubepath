@@ -146,8 +146,7 @@ func (r *cdnWAFRuleResource) Read(ctx context.Context, req resource.ReadRequest,
 
 	rule, err := r.client.CDN.GetWAFRule(ctx, state.ZoneUUID.ValueString(), state.ID.ValueString())
 	if err != nil {
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsNotFound() {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_cdn_waf_rule") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading CDN WAF rule", err.Error())

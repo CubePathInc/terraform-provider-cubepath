@@ -574,9 +574,7 @@ func (r *objectStorageBucketResource) Read(ctx context.Context, req resource.Rea
 
 	bucket, err := r.client.ObjectStorage.GetBucket(ctx, state.ID.ValueString())
 	if err != nil {
-		var apiErr *client.APIError
-		if errors.As(err, &apiErr) && apiErr.IsNotFound() {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_object_storage_bucket") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading Object Storage bucket", err.Error())
@@ -676,11 +674,11 @@ func (r *objectStorageBucketResource) Delete(ctx context.Context, req resource.D
 		if err == nil {
 			break
 		}
+		if err = deleteGone(r.client, err, "cubepath_object_storage_bucket"); err == nil {
+			return
+		}
 		var apiErr *client.APIError
 		if errors.As(err, &apiErr) {
-			if apiErr.IsNotFound() {
-				return
-			}
 			retryable := apiErr.IsConflict() ||
 				(apiErr.IsBadRequest() && strings.Contains(apiErr.Detail, "CDN origin"))
 			if retryable && time.Now().Before(deadline) {
@@ -705,11 +703,10 @@ func (r *objectStorageBucketResource) Delete(ctx context.Context, req resource.D
 		Refresh: func() (interface{}, string, error) {
 			bucket, err := r.client.ObjectStorage.GetBucket(ctx, id)
 			if err != nil {
-				var apiErr *client.APIError
-				if errors.As(err, &apiErr) && apiErr.IsNotFound() {
+				if isGone(r.client, err) {
 					return nil, "deleted", nil
 				}
-				return nil, "", err
+				return nil, "", r.client.NotGone(err)
 			}
 			if bucket.Status != "deleting" && bucket.ErrorMessage != nil && *bucket.ErrorMessage != "" {
 				return nil, "", fmt.Errorf("the bucket was not deleted: %s", *bucket.ErrorMessage)

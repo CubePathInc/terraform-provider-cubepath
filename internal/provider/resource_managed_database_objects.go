@@ -177,8 +177,7 @@ func (r *managedDatabaseDatabaseResource) Read(ctx context.Context, req resource
 
 	db, err := r.client.ManagedDatabases.GetDatabase(ctx, state.ManagedDatabaseID.ValueString(), state.ID.ValueString())
 	if err != nil {
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_managed_database_objects") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading database", err.Error())
@@ -204,7 +203,7 @@ func (r *managedDatabaseDatabaseResource) Delete(ctx context.Context, req resour
 
 	err := r.client.ManagedDatabases.DeleteDatabase(ctx, mdID, id)
 	if err != nil && !isConflict(err) { // 409: already being deleted
-		if isNotFound(err) {
+		if err = deleteGone(r.client, err, "cubepath_managed_database_objects"); err == nil {
 			return
 		}
 		resp.Diagnostics.AddError("Error deleting database", err.Error())
@@ -214,10 +213,10 @@ func (r *managedDatabaseDatabaseResource) Delete(ctx context.Context, req resour
 	err = waitForObject(ctx, []string{"deleting", "active", "pending"}, []string{"deleted"}, func() (string, error) {
 		db, err := r.client.ManagedDatabases.GetDatabase(ctx, mdID, id)
 		if err != nil {
-			if isNotFound(err) {
+			if isGone(r.client, err) {
 				return "deleted", nil
 			}
-			return "", err
+			return "", r.client.NotGone(err)
 		}
 		return db.Status, nil
 	})
@@ -406,8 +405,7 @@ func (r *managedDatabaseUserResource) Read(ctx context.Context, req resource.Rea
 
 	user, err := r.client.ManagedDatabases.GetUser(ctx, state.ManagedDatabaseID.ValueString(), state.ID.ValueString())
 	if err != nil {
-		if isNotFound(err) {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_managed_database_objects") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading database user", err.Error())
@@ -483,7 +481,7 @@ func (r *managedDatabaseUserResource) Delete(ctx context.Context, req resource.D
 
 	err := r.client.ManagedDatabases.DeleteUser(ctx, mdID, id)
 	if err != nil && !isConflict(err) {
-		if isNotFound(err) {
+		if err = deleteGone(r.client, err, "cubepath_managed_database_objects"); err == nil {
 			return
 		}
 		resp.Diagnostics.AddError("Error deleting database user", err.Error())
@@ -493,10 +491,10 @@ func (r *managedDatabaseUserResource) Delete(ctx context.Context, req resource.D
 	err = waitForObject(ctx, []string{"deleting", "active", "pending"}, []string{"deleted"}, func() (string, error) {
 		user, err := r.client.ManagedDatabases.GetUser(ctx, mdID, id)
 		if err != nil {
-			if isNotFound(err) {
+			if isGone(r.client, err) {
 				return "deleted", nil
 			}
-			return "", err
+			return "", r.client.NotGone(err)
 		}
 		return user.Status, nil
 	})

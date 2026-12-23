@@ -3,12 +3,12 @@
 page_title: "cubepath_object_storage_event_rule Resource - cubepath"
 subcategory: ""
 description: |-
-  Sends the events of an Object Storage bucket (objects created, removed or tagged) whose key matches prefix and suffix to a cubepath_object_storage_event_destination. Rules are applied in the background; Terraform waits until the rule is active. Import with the rule UUID, or / to skip the search through every bucket (terraform import cubepath_object_storage_event_rule.example /).
+  Sends the events of an Object Storage bucket (objects created, removed or tagged) whose key matches prefix and suffix to a cubepath_object_storage_event_destination. Rules are applied in the background; Terraform waits until the rule is active. Import with the rule UUID, or / to skip the search through every bucket (terraform import cubepath_object_storage_event_rule.example /). Needs an API token that is not limited to projects: with a limited token the API answers 403.
 ---
 
 # cubepath_object_storage_event_rule (Resource)
 
-Sends the events of an Object Storage bucket (objects created, removed or tagged) whose key matches prefix and suffix to a cubepath_object_storage_event_destination. Rules are applied in the background; Terraform waits until the rule is active. Import with the rule UUID, or <bucket_uuid>/<rule_uuid> to skip the search through every bucket (terraform import cubepath_object_storage_event_rule.example <bucket_uuid>/<rule_uuid>).
+Sends the events of an Object Storage bucket (objects created, removed or tagged) whose key matches prefix and suffix to a cubepath_object_storage_event_destination. Rules are applied in the background; Terraform waits until the rule is active. Import with the rule UUID, or <bucket_uuid>/<rule_uuid> to skip the search through every bucket (terraform import cubepath_object_storage_event_rule.example <bucket_uuid>/<rule_uuid>). Needs an API token that is not limited to projects: with a limited token the API answers 403.
 
 
 

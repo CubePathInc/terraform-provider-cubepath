@@ -309,8 +309,7 @@ func (r *kubernetesClusterResource) Read(ctx context.Context, req resource.ReadR
 
 	cluster, err := r.client.Kubernetes.Get(ctx, state.ID.ValueString())
 	if err != nil {
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsNotFound() {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_kubernetes_cluster") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading Kubernetes cluster", err.Error())
@@ -389,14 +388,12 @@ func (r *kubernetesClusterResource) Delete(ctx context.Context, req resource.Del
 		if err == nil {
 			break
 		}
-		if apiErr, ok := err.(*client.APIError); ok {
-			if apiErr.IsNotFound() {
-				return
-			}
-			if apiErr.IsConflict() {
-				time.Sleep(15 * time.Second)
-				continue
-			}
+		if err = deleteGone(r.client, err, "cubepath_kubernetes_cluster"); err == nil {
+			return
+		}
+		if isConflict(err) {
+			time.Sleep(15 * time.Second)
+			continue
 		}
 		resp.Diagnostics.AddError("Error deleting Kubernetes cluster", err.Error())
 		return

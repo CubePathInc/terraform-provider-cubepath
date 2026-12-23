@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -263,16 +262,14 @@ func (r *objectStorageAccessKeyResource) Read(ctx context.Context, req resource.
 
 	key, err := r.client.ObjectStorage.GetKey(ctx, state.ID.ValueString())
 	if err != nil {
-		var apiErr *client.APIError
-		if errors.As(err, &apiErr) && apiErr.IsNotFound() {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_object_storage_access_key") {
 			return
 		}
 		resp.Diagnostics.AddError("Error reading Object Storage access key", err.Error())
 		return
 	}
 	if key.Status == "deleting" {
-		resp.State.RemoveResource(ctx)
+		removeAnnounced(ctx, &resp.State)
 		return
 	}
 
@@ -350,12 +347,11 @@ func (r *objectStorageAccessKeyResource) Delete(ctx context.Context, req resourc
 	id := state.ID.ValueString()
 
 	if err := r.client.ObjectStorage.DeleteKey(ctx, id); err != nil {
-		var apiErr *client.APIError
-		if errors.As(err, &apiErr) && apiErr.IsNotFound() {
+		if err = deleteGone(r.client, err, "cubepath_object_storage_access_key"); err == nil {
 			return
 		}
 		// 409: already being deleted, just wait for it.
-		if !(errors.As(err, &apiErr) && apiErr.IsConflict()) {
+		if !isConflict(err) {
 			resp.Diagnostics.AddError("Error deleting Object Storage access key", err.Error())
 			return
 		}
@@ -369,11 +365,10 @@ func (r *objectStorageAccessKeyResource) Delete(ctx context.Context, req resourc
 		Refresh: func() (interface{}, string, error) {
 			key, err := r.client.ObjectStorage.GetKey(ctx, id)
 			if err != nil {
-				var apiErr *client.APIError
-				if errors.As(err, &apiErr) && apiErr.IsNotFound() {
+				if isGone(r.client, err) {
 					return nil, "deleted", nil
 				}
-				return nil, "", err
+				return nil, "", r.client.NotGone(err)
 			}
 			return key, key.Status, nil
 		},

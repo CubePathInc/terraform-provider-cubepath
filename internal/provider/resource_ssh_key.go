@@ -50,7 +50,9 @@ func (r *sshKeyResource) Metadata(_ context.Context, req resource.MetadataReques
 // Schema defines the schema for the resource.
 func (r *sshKeyResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages an SSH key on CubePath Cloud.",
+		Description: "Manages an SSH key on CubePath Cloud. With a token limited to projects the key can be created and " +
+			"deleted (only the keys that the creator of the token created), but not renamed: the API answers 403 " +
+			"to a rename, so change `name` with a token that is not limited or create a new key.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description: "The unique identifier of the SSH key.",
@@ -173,8 +175,7 @@ func (r *sshKeyResource) Read(ctx context.Context, req resource.ReadRequest, res
 	sshKey, err := r.client.SSHKeys.Get(ctx, id)
 	if err != nil {
 		// If the key is not found, remove it from state
-		if apiErr, ok := err.(*client.APIError); ok && apiErr.IsNotFound() {
-			resp.State.RemoveResource(ctx)
+		if readGone(ctx, r.client, &resp.State, &resp.Diagnostics, err, "cubepath_ssh_key") {
 			return
 		}
 
