@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.25.0 (2026-12-23)
+## 0.26.0 (2026-12-24)
 
 - API tokens limited to projects. The API marks every answer to such a token with the header
   `X-CubePath-Limited: projects` (REST and GraphQL); the provider notes it on any answer and keeps it for the whole run.
@@ -15,7 +15,7 @@
   `cubepath_kubernetes_cluster`, `cubepath_managed_database` and its topics, ACLs, databases and users,
   `cubepath_object_storage_bucket`, access keys, replications and event rules. A 404 in a read, in the DELETE call
   itself, or in the wait after a 409 (a delete that somebody else started) is still an error. With a token that is
-  not limited nothing changes. The API refuses a provider older than 0.25.0 with a limited token, and a provider
+  not limited nothing changes. The API refuses a provider older than 0.26.0 with a limited token, and a provider
   built without a version (a development build, `dev`) counts as older: it is refused as well.
 - Resources that work on the whole organization answer 403 to a limited token: `cubepath_project`,
   `cubepath_floating_ip`, `cubepath_alert_channel`, `cubepath_ddos_*`, the Object Storage event destinations, event rules
@@ -25,6 +25,8 @@
   the ones created by the creator of the token) but cannot rename one. `cubepath_alert_rule` needs the channel IDs
   known beforehand, because a limited token cannot list channels. New example: `examples/20-limited-token`.
 - A 404 is now recognized in wrapped errors too (`errors.As`) in the places that read the error by type assertion.
+
+## 0.25.0 (2026-12-23)
 
 - `cubepath_vps_plans`: `price_per_hour` is now null (not 0) for a plan sold only by period (1, 3, 6 or 12 months),
   which has no hourly price. The examples that pick the cheapest plan skip the plans without an hourly price.

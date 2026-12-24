@@ -128,7 +128,7 @@ func TestLimitedTokenNeverDropsAResourceOnANotFoundRead(t *testing.T) {
 }
 
 // With a token that is not limited the reads still drop what the API does not find: the
-// behaviour is the one of the versions before 0.25.0.
+// behaviour is the one of the versions before 0.26.0.
 func TestUnlimitedTokenKeepsDroppingAResourceOnANotFoundRead(t *testing.T) {
 	dropped := 0
 	for name, newResource := range allResources(t) {

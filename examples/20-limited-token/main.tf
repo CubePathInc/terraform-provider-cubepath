@@ -1,6 +1,6 @@
 # Terraform with an API token limited to projects (the kind a project collaborator creates for CI).
 #
-# Needs provider 0.25.0 or later: the API refuses an older provider with a limited token.
+# Needs provider 0.26.0 or later: the API refuses an older provider with a limited token.
 #
 # Create the token in the panel (Account > API tokens), limited to the project below and with the scopes
 # vps:read, vps:write, network:read, network:write, sshkey:read and sshkey:write. Then:
@@ -29,7 +29,7 @@ terraform {
   required_providers {
     cubepath = {
       source  = "cubepathinc/cubepath"
-      version = ">= 0.25.0"
+      version = ">= 0.26.0"
     }
   }
 }

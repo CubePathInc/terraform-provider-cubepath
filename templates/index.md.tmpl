@@ -30,7 +30,7 @@ a read, in the `DELETE` call itself, or after a `409` (a delete that somebody el
 If the resource was deleted on purpose, remove it from the state by hand with `terraform state rm <address>`. With a token that is not limited nothing changes: a 404 still removes the
 resource from the state.
 
-A token limited to projects needs provider **0.25.0 or later**: the API refuses an older provider with a 403 asking to
+A token limited to projects needs provider **0.26.0 or later**: the API refuses an older provider with a 403 asking to
 update it. A provider built without a version (a development build, `dev`, or one compiled with a plain `go build`)
 is read as an older one and is refused too: use a released provider with a limited token.
 
