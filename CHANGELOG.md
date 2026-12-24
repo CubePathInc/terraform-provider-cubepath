@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.27.0 (unreleased)
+## 0.27.0 (2026-12-24)
 
 - New resource `cubepath_stream_library` for CubePath Stream, the video product: a library with its own delivery
   domain, `protection` (`signed` or `public`), encoding `resolutions`, `allowed_domains` (the sites that may embed the
