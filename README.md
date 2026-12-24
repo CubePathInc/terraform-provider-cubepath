@@ -108,6 +108,7 @@ resource "cubepath_vps" "web" {
 - `cubepath_object_storage_replication_grant` - Authorize another organization to replicate into one of your buckets
 - `cubepath_object_storage_event_destination` - Manage destinations of Object Storage event notifications (signed webhooks, Slack or Discord channels)
 - `cubepath_object_storage_event_rule` - Send a bucket's object events (created, removed, tagged) to an event destination
+- `cubepath_stream_library` - Manage CubePath Stream video libraries (delivery domain, protection, qualities, allowed domains, player appearance); the videos themselves are uploaded with cubecli, the API or the MCP server
 - `cubepath_managed_database` - Manage Managed Databases (MySQL, PostgreSQL, Valkey, ClickHouse, Apache Kafka): plan, replicas, backups, allowed networks, configuration
 - `cubepath_spot_event_rule` - Send the spot instance events (interruption notice, interrupted, risk, cancelled) to an event destination
 - `cubepath_managed_database_database` - Manage databases inside a Managed Database
@@ -142,6 +143,7 @@ resource "cubepath_vps" "web" {
 - `cubepath_object_storage_bucket` - Look up an Object Storage bucket by name or UUID
 - `cubepath_object_storage_usage` - Object Storage usage and cost of a month
 - `cubepath_object_storage_replications` - List the Object Storage replications from and into your buckets
+- `cubepath_stream_library` / `cubepath_stream_libraries` - Look up or list CubePath Stream video libraries
 - `cubepath_managed_database_plans` - List Managed Database plans per location, with their engine versions and limits
 - `cubepath_managed_database_credentials` - Admin connection credentials of a Managed Database
 - `cubepath_ddos_protected_ips` - List IPs with Premium DDoS protection

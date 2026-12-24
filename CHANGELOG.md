@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.27.0 (unreleased)
+
+- New resource `cubepath_stream_library` for CubePath Stream, the video product: a library with its own delivery
+  domain, `protection` (`signed` or `public`), encoding `resolutions`, `allowed_domains` (the sites that may embed the
+  player) and a `player` block for the appearance of the embedded player (`lang`, `color`, `controls`,
+  `controls_off`, `rates`, `compact`). `name`, `protection`, `resolutions`, `allowed_domains` and `player` change in
+  place; `project_id` forces a new library because the API cannot move one. Computed: `id`/`uuid`, `status`,
+  `delivery_host`, `embed_base_url` and `created_at`. Import with the library UUID.
+  - Create waits (up to 15 minutes) until the hidden bucket, key and CDN zone are provisioned and the library is
+    `active`; a library that ends `failed` is an error. The ID is saved before the wait.
+  - Destroy waits for the `deleting` state (up to 30 minutes): a library with videos has them purged first. A 409 from
+    the API is shown with its message and what to do (a library that holds videos withdrawn by CubePath cannot be
+    deleted until support releases them). A library that is still provisioning is waited for first.
+  - Videos are not Terraform resources: uploads are binary and transient. Use cubecli, the API or the MCP server. The
+    watermark is an image and is read-only here (`cubepath_stream_library` data source).
+- New data sources `cubepath_stream_library` (by `uuid` or `name`, with allowed domains, player, watermark and video
+  count) and `cubepath_stream_libraries` (the list; it has no allowed domains or player, as the API list has none).
+- New example: `examples/21-stream`.
+
 ## 0.26.0 (2026-12-24)
 
 - API tokens limited to projects. The API marks every answer to such a token with the header
