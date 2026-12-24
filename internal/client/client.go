@@ -57,6 +57,7 @@ type Client struct {
 	Alerts             *AlertsService
 	DDoS               *DDoSService
 	Transcoder         *TranscoderService
+	Stream             *StreamService
 }
 
 // ClientOption is a function that configures a Client
@@ -217,6 +218,7 @@ func NewClient(apiToken, baseURL string, opts ...ClientOption) (*Client, error) 
 	client.Alerts = NewAlertsService(client)
 	client.DDoS = NewDDoSService(client)
 	client.Transcoder = NewTranscoderService(client)
+	client.Stream = NewStreamService(client)
 
 	return client, nil
 }
@@ -428,6 +430,17 @@ func (c *Client) Delete(ctx context.Context, path string) error {
 	}
 
 	return nil
+}
+
+// DeleteWithResult performs a DELETE request whose answer has a body (for example a 202 with a status)
+func (c *Client) DeleteWithResult(ctx context.Context, path string, result interface{}) error {
+	resp, err := c.doRequest(ctx, http.MethodDelete, path, nil)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	return c.handleResponse(resp, result)
 }
 
 // Patch performs a PATCH request
