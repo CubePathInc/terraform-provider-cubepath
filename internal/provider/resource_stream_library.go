@@ -133,10 +133,9 @@ func (r *streamLibraryResource) Schema(_ context.Context, _ resource.SchemaReque
 				Default:  stringdefault.StaticString("signed"),
 			},
 			"project_id": schema.Int64Attribute{
-				Description: "Project ID. The first library of an organization takes the organization's first project, or the " +
-					"one given here (a token limited to projects must give it); the next libraries live in the same project as " +
-					"the first one, because they share one hidden bucket. The API cannot move a library, so changing it forces " +
-					"a new library.",
+				Description: "Project ID of the library. Defaults to the organization's first project (a token limited to " +
+					"projects must give it). Each project with Stream has its own storage, so libraries can live in " +
+					"different projects. The API cannot move a library, so changing it forces a new library.",
 				Optional: true,
 				Computed: true,
 				PlanModifiers: []planmodifier.Int64{

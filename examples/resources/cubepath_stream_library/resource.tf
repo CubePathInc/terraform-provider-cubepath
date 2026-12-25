@@ -1,5 +1,5 @@
 # A library of signed videos, encoded in 720p and 1080p only, that may be embedded on two sites.
-# The first library of an organization takes the organization's first project; give project_id to choose it.
+# A library takes the organization's first project unless project_id says otherwise.
 resource "cubepath_stream_library" "courses" {
   name        = "courses"
   protection  = "signed"

@@ -14,7 +14,7 @@ Manages a CubePath Stream video library: the container of the videos of a projec
 
 ```terraform
 # A library of signed videos, encoded in 720p and 1080p only, that may be embedded on two sites.
-# The first library of an organization takes the organization's first project; give project_id to choose it.
+# A library takes the organization's first project unless project_id says otherwise.
 resource "cubepath_stream_library" "courses" {
   name        = "courses"
   protection  = "signed"
@@ -52,7 +52,7 @@ output "embed_base_url" {
 
 - `allowed_domains` (Set of String) Domains that may embed the player (lower-case hosts, no scheme, port, path or wildcard; at most 50). An empty set lets any site embed. When omitted the list is not managed and keeps what the library has; set it to [] to clear it.
 - `player` (Attributes) Appearance of the embedded player. Only what is set here is stored, the rest keeps the player's defaults; removing the block resets everything to the defaults. The watermark and the logo are images and are set with the API or cubecli. (see [below for nested schema](#nestedatt--player))
-- `project_id` (Number) Project ID. The first library of an organization takes the organization's first project, or the one given here (a token limited to projects must give it); the next libraries live in the same project as the first one, because they share one hidden bucket. The API cannot move a library, so changing it forces a new library.
+- `project_id` (Number) Project ID of the library. Defaults to the organization's first project (a token limited to projects must give it). Each project with Stream has its own storage, so libraries can live in different projects. The API cannot move a library, so changing it forces a new library.
 - `protection` (String) How the videos are delivered: signed (the default; the playlists carry a short-lived token, so the files cannot be shared by URL) or public. It can be changed in place.
 - `resolutions` (Set of Number) Heights, in pixels, that new videos are encoded in: any of 240, 360, 480, 720, 1080, 1440, 2160. All seven when omitted. Changing it affects the next encodings; videos already encoded are not touched.
 
