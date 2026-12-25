@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `cubepath_stream_library.project_id` now says that each project with Stream has its own storage, so libraries can live in different projects (changing it still forces a new library).
 - `cubepath_stream_library` gets an optional `drm` block (`systems`: any of `widevine`, `playready`, `fairplay`; all three
   when omitted) and the data source reads it. The block turns DRM on for the videos encoded from then on and removing it
   turns it off. It needs the `video_drm` permission of the organization; without it the API refuses the block.
