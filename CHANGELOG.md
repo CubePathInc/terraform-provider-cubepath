@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.28.0 (2026-12-25)
 
 - `cubepath_stream_library.project_id` now says that each project with Stream has its own storage, so libraries can live in different projects (changing it still forces a new library).
 - `cubepath_stream_library` gets an optional `drm` block (`systems`: any of `widevine`, `playready`, `fairplay`; all three
