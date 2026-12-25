@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"net/url"
 )
 
@@ -44,6 +45,12 @@ type StreamPlayer struct {
 	UI *StreamPlayerUI `json:"ui,omitempty"`
 }
 
+// StreamDRM is the DRM setting of a library as the API shows it (always present; enabled is false without DRM).
+type StreamDRM struct {
+	Enabled bool     `json:"enabled"`
+	Systems []string `json:"systems"`
+}
+
 // StreamLibrary is a video library (GET /video/libraries/{uuid}). The list answer has no
 // AllowedDomains and no Player; the detail has both.
 type StreamLibrary struct {
@@ -61,14 +68,23 @@ type StreamLibrary struct {
 	VideoCount     *int64           `json:"video_count"`
 	AllowedDomains []string         `json:"allowed_domains"`
 	Player         *StreamPlayer    `json:"player"`
+	DRM            *StreamDRM       `json:"drm"`
 }
 
 // CreateStreamLibraryRequest is the body of POST /video/libraries
 type CreateStreamLibraryRequest struct {
-	Name        string  `json:"name"`
-	Protection  string  `json:"protection,omitempty"`
-	ProjectID   *int64  `json:"project_id,omitempty"`
-	Resolutions []int64 `json:"resolutions,omitempty"`
+	Name        string            `json:"name"`
+	Protection  string            `json:"protection,omitempty"`
+	ProjectID   *int64            `json:"project_id,omitempty"`
+	Resolutions []int64           `json:"resolutions,omitempty"`
+	DRM         *StreamDRMRequest `json:"drm,omitempty"`
+}
+
+// StreamDRMRequest turns DRM on for the videos encoded from now on. Systems is a subset of widevine, playready and
+// fairplay; the API takes all three when it is empty.
+type StreamDRMRequest struct {
+	Enabled bool     `json:"enabled"`
+	Systems []string `json:"systems,omitempty"`
 }
 
 // UpdateStreamLibraryRequest is the body of PATCH /video/libraries/{uuid}
@@ -76,7 +92,12 @@ type UpdateStreamLibraryRequest struct {
 	Name        *string `json:"name,omitempty"`
 	Protection  *string `json:"protection,omitempty"`
 	Resolutions []int64 `json:"resolutions,omitempty"`
+	// DRM is a raw JSON value so that null (DRM off) can be sent: nil leaves it alone, StreamDRMOff turns it off.
+	DRM json.RawMessage `json:"drm,omitempty"`
 }
+
+// StreamDRMOff is the value of UpdateStreamLibraryRequest.DRM that turns DRM off.
+var StreamDRMOff = json.RawMessage("null")
 
 // streamPlayerUIBody is the body of PATCH /video/libraries/{uuid}/player: `ui` as an object
 // replaces the appearance, `ui` as null resets it (so it is never omitted).

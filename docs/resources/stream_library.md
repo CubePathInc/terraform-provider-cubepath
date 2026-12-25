@@ -51,6 +51,7 @@ output "embed_base_url" {
 ### Optional
 
 - `allowed_domains` (Set of String) Domains that may embed the player (lower-case hosts, no scheme, port, path or wildcard; at most 50). An empty set lets any site embed. When omitted the list is not managed and keeps what the library has; set it to [] to clear it.
+- `drm` (Attributes) DRM (Widevine, PlayReady and FairPlay) for the videos encoded from now on; the block being present turns it on and removing it turns it off. Videos already encoded are not touched. It needs the video_drm permission of the organization (the API refuses it otherwise) and protection signed. Every license has a cost. (see [below for nested schema](#nestedatt--drm))
 - `player` (Attributes) Appearance of the embedded player. Only what is set here is stored, the rest keeps the player's defaults; removing the block resets everything to the defaults. The watermark and the logo are images and are set with the API or cubecli. (see [below for nested schema](#nestedatt--player))
 - `project_id` (Number) Project ID of the library. Defaults to the organization's first project (a token limited to projects must give it). Each project with Stream has its own storage, so libraries can live in different projects. The API cannot move a library, so changing it forces a new library.
 - `protection` (String) How the videos are delivered: signed (the default; the playlists carry a short-lived token, so the files cannot be shared by URL) or public. It can be changed in place.
@@ -64,6 +65,14 @@ output "embed_base_url" {
 - `id` (String) The UUID of the library.
 - `status` (String) provisioning, active, failed or deleting.
 - `uuid` (String) The UUID of the library (same as id).
+
+<a id="nestedatt--drm"></a>
+### Nested Schema for `drm`
+
+Optional:
+
+- `systems` (Set of String) DRM systems to package for: any of widevine, playready, fairplay. All three when omitted.
+
 
 <a id="nestedatt--player"></a>
 ### Nested Schema for `player`

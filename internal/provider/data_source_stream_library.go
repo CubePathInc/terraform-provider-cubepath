@@ -108,6 +108,7 @@ type streamLibraryDataSourceModel struct {
 	Resolutions    types.Set    `tfsdk:"resolutions"`
 	AllowedDomains types.Set    `tfsdk:"allowed_domains"`
 	Player         types.Object `tfsdk:"player"`
+	DRM            types.Object `tfsdk:"drm"`
 	Status         types.String `tfsdk:"status"`
 	Error          types.String `tfsdk:"error"`
 	DeliveryHost   types.String `tfsdk:"delivery_host"`
@@ -143,6 +144,13 @@ func (d *streamLibraryDataSource) Schema(_ context.Context, _ datasource.SchemaR
 			"controls_off": schema.BoolAttribute{Description: "Whether all the controls are hidden.", Computed: true},
 			"rates":        schema.SetAttribute{Description: "Playback speeds offered.", ElementType: types.NumberType, Computed: true},
 			"compact":      schema.BoolAttribute{Description: "Compact layout of the controls.", Computed: true},
+		},
+	}
+	attrs["drm"] = schema.SingleNestedAttribute{
+		Description: "DRM of the videos encoded from now on, null when it is off.",
+		Computed:    true,
+		Attributes: map[string]schema.Attribute{
+			"systems": schema.SetAttribute{Description: "DRM systems packaged: widevine, playready, fairplay.", ElementType: types.StringType, Computed: true},
 		},
 	}
 	resp.Schema = schema.Schema{
@@ -210,6 +218,7 @@ func (d *streamLibraryDataSource) Read(ctx context.Context, req datasource.ReadR
 		VideoCount:   types.Int64PointerValue(lib.VideoCount),
 		Watermark:    streamWatermarkToObject(lib.Watermark),
 		Player:       playerToObject(lib.Player, types.ObjectNull(streamPlayerAttrTypes)),
+		DRM:          drmToObject(lib.DRM),
 	}
 	state.Resolutions = resolutionsToSet(lib.Resolutions)
 	state.AllowedDomains = domainsToSet(lib.AllowedDomains)

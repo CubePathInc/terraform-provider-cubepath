@@ -120,7 +120,7 @@ func (f *fakeStream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"error": nil, "project_id": 7, "delivery_host": "v-abc.cubecdn.io",
 			"embed_base_url": "https://player.cubepath.stream/embed/" + streamTestUUID,
 			"created_at":     "2026-12-24T10:00:00", "watermark": nil, "video_count": f.videos,
-			"allowed_domains": []any{}, "player": map[string]any{},
+			"allowed_domains": []any{}, "player": map[string]any{}, "drm": in["drm"],
 		}
 		reply(202, f.answer())
 	case !strings.HasPrefix(r.URL.Path, base+"/"+streamTestUUID) || !f.exists:
@@ -794,4 +794,66 @@ resource "cubepath_stream_library" "t" {
 `)},
 		},
 	})
+}
+
+func drmTF(systems ...string) tftypes.Value {
+	typ := tftypes.Object{AttributeTypes: map[string]tftypes.Type{"systems": tftypes.Set{ElementType: tftypes.String}}}
+	if len(systems) == 0 {
+		return tftypes.NewValue(typ, map[string]tftypes.Value{"systems": tftypes.NewValue(tftypes.Set{ElementType: tftypes.String}, tftypes.UnknownValue)})
+	}
+	return tftypes.NewValue(typ, map[string]tftypes.Value{"systems": strSet(systems...)})
+}
+
+func TestStreamLibraryDRMCreateAndTurnOff(t *testing.T) {
+	f, c := newFakeStream(t)
+	r, sch := streamRes(c)
+	_, out := createLibrary(t, r, sch, map[string]tftypes.Value{
+		"name": tftypes.NewValue(tftypes.String, "drm"),
+		"drm":  drmTF("widevine", "fairplay"),
+	})
+	var d streamDRMModel
+	if diags := out.DRM.As(context.Background(), &d, objectAsOpts()); diags.HasError() {
+		t.Fatalf("drm not in the state: %v %v", diags, out.DRM)
+	}
+	if got := stringSet(d.Systems); len(got) != 2 || got[0] != "fairplay" || got[1] != "widevine" {
+		t.Fatalf("systems %v", got)
+	}
+	if reqs := strings.Join(f.Requests(), "\n"); !strings.Contains(reqs, `"drm":{"enabled":true,"systems":["fairplay","widevine"]}`) &&
+		!strings.Contains(reqs, `"drm":{"enabled":true,"systems":["widevine","fairplay"]}`) {
+		t.Fatalf("create did not send the drm block:\n%s", reqs)
+	}
+
+	// The block is removed from the config: the next apply sends drm:null.
+	var st streamLibraryResourceModel
+	prior := tfsdk.State{Schema: sch.Schema}
+	prior.Set(context.Background(), &out)
+	mark := len(f.Requests())
+	plan := planFor(sch, map[string]tftypes.Value{
+		"id": tftypes.NewValue(tftypes.String, streamTestUUID), "uuid": tftypes.NewValue(tftypes.String, streamTestUUID),
+		"name": tftypes.NewValue(tftypes.String, "drm"), "protection": tftypes.NewValue(tftypes.String, out.Protection.ValueString()),
+		"project_id":      tftypes.NewValue(tftypes.Number, 7),
+		"resolutions":     numSet(240, 360, 480, 720, 1080, 1440, 2160),
+		"allowed_domains": strSet(),
+		"delivery_host":   tftypes.NewValue(tftypes.String, "v-abc.cubecdn.io"),
+		"embed_base_url":  tftypes.NewValue(tftypes.String, out.EmbedBaseURL.ValueString()),
+		"created_at":      tftypes.NewValue(tftypes.String, out.CreatedAt.ValueString()),
+	})
+	resp := resource.UpdateResponse{State: prior}
+	r.Update(context.Background(), resource.UpdateRequest{Plan: plan, State: prior}, &resp)
+	if resp.Diagnostics.HasError() {
+		t.Fatal(resp.Diagnostics)
+	}
+	if reqs := strings.Join(f.Requests()[mark:], "\n"); !strings.Contains(reqs, `PATCH /video/libraries/`+streamTestUUID+` {"drm":null}`) {
+		t.Fatalf("turning off did not send drm:null:\n%s", reqs)
+	}
+	resp.State.Get(context.Background(), &st)
+	if !st.DRM.IsNull() {
+		t.Fatalf("drm must be null after turning it off: %v", st.DRM)
+	}
+}
+
+func TestStreamLibraryDRMMapping(t *testing.T) {
+	if !drmToObject(nil).IsNull() || !drmToObject(&client.StreamDRM{Enabled: false, Systems: []string{"widevine"}}).IsNull() {
+		t.Fatal("no drm, or drm off, must map to null")
+	}
 }

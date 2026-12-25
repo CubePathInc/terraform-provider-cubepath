@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `cubepath_stream_library` gets an optional `drm` block (`systems`: any of `widevine`, `playready`, `fairplay`; all three
+  when omitted) and the data source reads it. The block turns DRM on for the videos encoded from then on and removing it
+  turns it off. It needs the `video_drm` permission of the organization; without it the API refuses the block.
+
 ## 0.27.0 (2026-12-24)
 
 - New resource `cubepath_stream_library` for CubePath Stream, the video product: a library with its own delivery

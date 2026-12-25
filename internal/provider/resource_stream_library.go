@@ -2,11 +2,13 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
 	"math/big"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -72,11 +74,20 @@ type streamLibraryResourceModel struct {
 	Resolutions    types.Set    `tfsdk:"resolutions"`
 	AllowedDomains types.Set    `tfsdk:"allowed_domains"`
 	Player         types.Object `tfsdk:"player"`
+	DRM            types.Object `tfsdk:"drm"`
 	Status         types.String `tfsdk:"status"`
 	DeliveryHost   types.String `tfsdk:"delivery_host"`
 	EmbedBaseURL   types.String `tfsdk:"embed_base_url"`
 	CreatedAt      types.String `tfsdk:"created_at"`
 }
+
+type streamDRMModel struct {
+	Systems types.Set `tfsdk:"systems"`
+}
+
+var streamDRMAttrTypes = map[string]attr.Type{"systems": types.SetType{ElemType: types.StringType}}
+
+var streamDRMSystems = []string{"widevine", "playready", "fairplay"}
 
 type streamPlayerModel struct {
 	Lang        types.String `tfsdk:"lang"`
@@ -194,6 +205,21 @@ func (r *streamLibraryResource) Schema(_ context.Context, _ resource.SchemaReque
 					},
 				},
 			},
+			"drm": schema.SingleNestedAttribute{
+				Description: "DRM (Widevine, PlayReady and FairPlay) for the videos encoded from now on; the block being present " +
+					"turns it on and removing it turns it off. Videos already encoded are not touched. It needs the video_drm " +
+					"permission of the organization (the API refuses it otherwise) and protection signed. Every license has a cost.",
+				Optional: true,
+				Attributes: map[string]schema.Attribute{
+					"systems": schema.SetAttribute{
+						Description:   "DRM systems to package for: any of widevine, playready, fairplay. All three when omitted.",
+						ElementType:   types.StringType,
+						Optional:      true,
+						Computed:      true,
+						PlanModifiers: []planmodifier.Set{setplanmodifier.UseStateForUnknown()},
+					},
+				},
+			},
 			"status": schema.StringAttribute{
 				Description: "provisioning, active, failed or deleting.",
 				Computed:    true,
@@ -283,6 +309,23 @@ func (r *streamLibraryResource) ValidateConfig(ctx context.Context, req resource
 			if !streamDomainRe.MatchString(d) {
 				resp.Diagnostics.AddAttributeError(path.Root("allowed_domains"), "Invalid domain",
 					fmt.Sprintf("%q is not valid: use a lower-case host such as www.example.com, with no scheme, port, path or wildcard.", d))
+			}
+		}
+	}
+	if !cfg.DRM.IsNull() && !cfg.DRM.IsUnknown() {
+		var d streamDRMModel
+		resp.Diagnostics.Append(cfg.DRM.As(ctx, &d, basetypes.ObjectAsOptions{})...)
+		if !resp.Diagnostics.HasError() && !d.Systems.IsNull() && !d.Systems.IsUnknown() {
+			systems := stringSet(d.Systems)
+			if len(systems) == 0 {
+				resp.Diagnostics.AddAttributeError(path.Root("drm").AtName("systems"), "Invalid DRM systems",
+					"At least one system is needed; leave the attribute out for all of them.")
+			}
+			for _, sys := range systems {
+				if !slices.Contains(streamDRMSystems, sys) {
+					resp.Diagnostics.AddAttributeError(path.Root("drm").AtName("systems"), "Invalid DRM system",
+						fmt.Sprintf("%q is not a DRM system of CubePath Stream; use widevine, playready or fairplay.", sys))
+				}
 			}
 		}
 	}
@@ -486,6 +529,31 @@ func playerToObject(api *client.StreamPlayer, prior types.Object) types.Object {
 	return types.ObjectValueMust(streamPlayerAttrTypes, vals)
 }
 
+// drmToObject maps the DRM setting: null while it is off, so that a library without the permission matches a config
+// without the block.
+func drmToObject(d *client.StreamDRM) types.Object {
+	if d == nil || !d.Enabled {
+		return types.ObjectNull(streamDRMAttrTypes)
+	}
+	systems := append([]string(nil), d.Systems...)
+	sort.Strings(systems)
+	return types.ObjectValueMust(streamDRMAttrTypes, map[string]attr.Value{"systems": stringSetValue(systems)})
+}
+
+// drmFromObject is the request of the plan's DRM block: nil when the block is absent.
+func drmFromObject(ctx context.Context, obj types.Object, diags *diag.Diagnostics) *client.StreamDRMRequest {
+	if obj.IsNull() || obj.IsUnknown() {
+		return nil
+	}
+	var m streamDRMModel
+	diags.Append(obj.As(ctx, &m, basetypes.ObjectAsOptions{})...)
+	req := &client.StreamDRMRequest{Enabled: true}
+	if !m.Systems.IsNull() && !m.Systems.IsUnknown() {
+		req.Systems = stringSet(m.Systems)
+	}
+	return req
+}
+
 func ratesToSet(rates []float64) types.Set {
 	elems := make([]attr.Value, 0, len(rates))
 	for _, f := range rates {
@@ -531,6 +599,7 @@ func (r *streamLibraryResource) mapToState(state *streamLibraryResourceModel, li
 	}
 	state.AllowedDomains = types.SetValueMust(types.StringType, doms)
 	state.Player = playerToObject(lib.Player, state.Player)
+	state.DRM = drmToObject(lib.DRM)
 	state.Status = types.StringValue(lib.Status)
 	state.DeliveryHost = types.StringPointerValue(lib.DeliveryHost)
 	state.EmbedBaseURL = types.StringValue(lib.EmbedBaseURL)
@@ -559,6 +628,7 @@ func (r *streamLibraryResource) Create(ctx context.Context, req resource.CreateR
 	if !plan.Resolutions.IsNull() && !plan.Resolutions.IsUnknown() {
 		createReq.Resolutions = int64Set(plan.Resolutions)
 	}
+	createReq.DRM = drmFromObject(ctx, plan.DRM, &resp.Diagnostics)
 	playerUI := playerFromObject(ctx, plan.Player, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
@@ -645,6 +715,20 @@ func (r *streamLibraryResource) Update(ctx context.Context, req resource.UpdateR
 	if !plan.Resolutions.IsUnknown() && !plan.Resolutions.Equal(state.Resolutions) {
 		updateReq.Resolutions = int64Set(plan.Resolutions)
 		changed = true
+	}
+	if !plan.DRM.Equal(state.DRM) {
+		if req := drmFromObject(ctx, plan.DRM, &resp.Diagnostics); req != nil {
+			body, err := json.Marshal(req)
+			if err != nil {
+				resp.Diagnostics.AddError("Error encoding the DRM setting", err.Error())
+				return
+			}
+			updateReq.DRM = body
+			changed = true
+		} else {
+			updateReq.DRM = client.StreamDRMOff
+			changed = true
+		}
 	}
 	if changed {
 		// The API answers 409 while the library is not active (a create or a failed step still running).

@@ -40,6 +40,7 @@ output "videos" {
 - `allowed_domains` (Set of String) Domains that may embed the player; empty when any site may.
 - `created_at` (String) Creation time (ISO 8601).
 - `delivery_host` (String) Host that delivers the videos of the library.
+- `drm` (Attributes) DRM of the videos encoded from now on, null when it is off. (see [below for nested schema](#nestedatt--drm))
 - `embed_base_url` (String) Base URL of the embedded player.
 - `error` (String) Public code of the failure of a failed library, empty otherwise.
 - `id` (String) The UUID of the library.
@@ -50,6 +51,14 @@ output "videos" {
 - `status` (String) provisioning, active, failed or deleting.
 - `video_count` (Number) Videos in the library that are not in the trash.
 - `watermark` (Attributes) Watermark of the library, null when it has none. (see [below for nested schema](#nestedatt--watermark))
+
+<a id="nestedatt--drm"></a>
+### Nested Schema for `drm`
+
+Read-Only:
+
+- `systems` (Set of String) DRM systems packaged: widevine, playready, fairplay.
+
 
 <a id="nestedatt--player"></a>
 ### Nested Schema for `player`
